@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T03:04:20.505Z",
+  "generatedAt": "2026-11-29T00:42:59.380Z",
   "vercelConfig": {
     "outputDirectory": "app/web_camscanner",
     "rewriteVerified": true,
@@ -7,31 +7,31 @@
     "note": "Uji pra-rilis lokal setara aturan vercel.json (Vercel live preview URL mengikuti push ke remote GitHub yang tertaut)."
   },
   "serviceWorker": {
-    "cacheName": "aksarascan-v17",
+    "cacheName": "aksarascan-v18",
     "declaredAssetsCount": 38,
     "verifiedOfflineCacheEntries": 38
   },
   "deployedAssets": {
     "totalFiles": 42,
-    "totalBytes": 28659569,
-    "totalMB_decimal": 28.66,
-    "totalMiB_binary": 27.33,
+    "totalBytes": 28667354,
+    "totalMB_decimal": 28.67,
+    "totalMiB_binary": 27.34,
     "byCategory": {
       "onnx_models": {
         "files": 2,
-        "bytes": 13506446,
+        "bytes": 13506450,
         "mb_decimal": 13.51,
         "mib_binary": 12.88
       },
       "ort_wasm_runtime": {
         "files": 3,
-        "bytes": 11716934,
+        "bytes": 11718842,
         "mb_decimal": 11.72,
-        "mib_binary": 11.17
+        "mib_binary": 11.18
       },
       "prototypes_and_lm_data": {
         "files": 6,
-        "bytes": 1561852,
+        "bytes": 1561856,
         "mb_decimal": 1.56,
         "mib_binary": 1.49
       },
@@ -49,8 +49,8 @@
       },
       "app_code_styles": {
         "files": 13,
-        "bytes": 362278,
-        "mb_decimal": 0.36,
+        "bytes": 368147,
+        "mb_decimal": 0.37,
         "mib_binary": 0.35
       },
       "misc_repo_files": {
@@ -63,7 +63,7 @@
     "largestFiles": [
       {
         "rel": "aksara_yolo.onnx",
-        "bytes": 12702315
+        "bytes": 12702319
       },
       {
         "rel": "vendor/ort/ort-wasm-simd-threaded.wasm",
@@ -87,7 +87,7 @@
       },
       {
         "rel": "vendor/ort/ort.min.js",
-        "bytes": 446284
+        "bytes": 448111
       },
       {
         "rel": "javanese_lm_data.js",
@@ -104,14 +104,14 @@
     ]
   },
   "coldFirstLoad": {
-    "domContentLoadedMs": 252,
-    "loadEventMs": 260,
-    "ttfbMs": 14,
-    "windowLoadWallMs": 271,
-    "fullOnnxPlusStage2ReadyMs": 1046,
+    "domContentLoadedMs": 271,
+    "loadEventMs": 282,
+    "ttfbMs": 19,
+    "windowLoadWallMs": 296,
+    "fullOnnxPlusStage2ReadyMs": 1067,
     "httpRequestsObserved": 30,
-    "transferredBytesObserved": 27904129,
-    "transferredMB_decimal": 27.9,
+    "transferredBytesObserved": 27911811,
+    "transferredMB_decimal": 27.91,
     "externalRequestsCount": 0,
     "consoleErrorsCount": 0
   }

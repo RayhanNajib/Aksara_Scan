@@ -296,6 +296,17 @@
     };
   }
 
+  // Normalisasi ejaan diakritik Jawa baku pada kata tunggal beraksen tetap (mis. wêdang -> wédang)
+  const CANONICAL_ACCENT_SPELLING = {
+    'wêdang': 'wédang',
+  };
+
+  function canonicalizeTokenAccent(tok) {
+    const rep = CANONICAL_ACCENT_SPELLING[String(tok || '').toLowerCase()];
+    if (!rep) return tok;
+    return tok[0] && tok[0] === tok[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep;
+  }
+
   /**
    * Segmentasi klausa tanpa spasi atau ber-spasi tidak rapi memakai Pemrograman Dinamis (DP)
    * berdasarkan skor unigram + kamus + char-trigram + afiks Jawa.
@@ -323,7 +334,7 @@
       const lower = body.toLowerCase();
       // Cek cepat jika utuh sudah dikenal & pendek (<= 11 huruf)
       if (lower.length <= 11 && stemAndLookup(lower)) {
-        outWords.push(leadPunc + body + trailPunc);
+        outWords.push(leadPunc + canonicalizeTokenAccent(body) + trailPunc);
         continue;
       }
 
@@ -356,7 +367,7 @@
       let cur = n;
       while (cur > 0) {
         const p = prev[cur];
-        parts.push(body.slice(p, cur));
+        parts.push(canonicalizeTokenAccent(body.slice(p, cur)));
         cur = p;
       }
       parts.reverse();

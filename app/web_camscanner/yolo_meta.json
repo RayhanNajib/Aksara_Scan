@@ -289,11 +289,11 @@
     "pada_lungsi": "pada"
   },
   "metrics": {
-    "map50": 92.18,
-    "map50_95": 74.19,
-    "precision": 91.72,
-    "recall": 85.74,
-    "epochs": 3
+    "map50": 92.69,
+    "map50_95": 72.81,
+    "precision": 92.17,
+    "recall": 86.33,
+    "epochs": 10
   },
-  "version": "3.1.0-blur-hw"
+  "version": "4.1.0-gpu-polish"
 }
