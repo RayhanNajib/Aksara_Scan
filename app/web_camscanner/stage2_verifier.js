@@ -546,6 +546,33 @@
       }
     }
 
+    // 6. Penjaga Sandhangan Yatim (Orphan Sandhangan):
+    //    Berdasarkan kaidah tata tulis Aksara Jawa, sandhangan tidak pernah berdiri sendiri di ruang kosong
+    //    jauh dari huruf dasar (nglegena/pasangan). Bila dokumen sudah memiliki nglegena/pasangan valid,
+    //    sandhangan yatim yang berjarak jauh (> 2.2x ukuran huruf) ditolak sebagai gangguan latar (mis. keyboard/kipas).
+    const activeHosts = detections.filter((d, idx) =>
+      !dropIdx.has(idx) && d.box && (d.category === 'nglegena' || d.category === 'pasangan')
+    );
+    if (activeHosts.length >= 1) {
+      for (let i = 0; i < detections.length; i++) {
+        if (dropIdx.has(i) || !detections[i].box) continue;
+        const sd = detections[i];
+        if (sd.category !== 'sandhangan') continue;
+        const [sx0, sy0, sx1, sy1] = sd.box;
+        const hasNearbyHost = activeHosts.some((h) => {
+          const [hx0, hy0, hx1, hy1] = h.box;
+          const hw = Math.max(20, hx1 - hx0);
+          const hh = Math.max(20, hy1 - hy0);
+          const gapX = Math.max(0, hx0 - sx1, sx0 - hx1);
+          const gapY = Math.max(0, hy0 - sy1, sy0 - hy1);
+          return gapX <= Math.max(hw * 2.1, 110) && gapY <= Math.max(hh * 2.1, 110);
+        });
+        if (!hasNearbyHost) {
+          dropIdx.add(i);
+        }
+      }
+    }
+
     if (!dropIdx.size) return { detections, contextRejected: 0 };
     return {
       detections: detections.filter((_, idx) => !dropIdx.has(idx)),

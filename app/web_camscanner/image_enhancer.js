@@ -151,21 +151,22 @@
     medB /= Math.max(1, N);
 
     let cum = 0;
-    let p002Ink = 0, p02Ink = 0, p05Ink = 0, p50 = 128, p90Bg = 240, p99InkDark = 255;
+    let p002Ink = 0, p02Ink = 0, p05Ink = 0, p50 = 128, p85 = 200, p90Bg = 240, p99InkDark = 255;
     const c002 = Math.max(8, Math.floor(N * 0.002));
-    const c02 = Math.floor(N * 0.02), c05 = Math.floor(N * 0.05), c50 = Math.floor(N * 0.50), c90 = Math.floor(N * 0.90), c998 = Math.min(N - 8, Math.floor(N * 0.998));
-    let got002 = false, got02 = false, got05 = false, got50 = false, got90 = false;
+    const c02 = Math.floor(N * 0.02), c05 = Math.floor(N * 0.05), c50 = Math.floor(N * 0.50), c85 = Math.floor(N * 0.85), c90 = Math.floor(N * 0.90), c998 = Math.min(N - 8, Math.floor(N * 0.998));
+    let got002 = false, got02 = false, got05 = false, got50 = false, got85 = false, got90 = false;
     for (let b = 0; b < 256; b++) {
       cum += hist[b];
       if (!got002 && cum >= c002) { p002Ink = b; got002 = true; }
       if (!got02 && cum >= c02) { p02Ink = b; got02 = true; }
       if (!got05 && cum >= c05) { p05Ink = b; got05 = true; }
       if (!got50 && cum >= c50) { p50 = b; got50 = true; }
+      if (!got85 && cum >= c85) { p85 = b; got85 = true; }
       if (!got90 && cum >= c90) { p90Bg = b; got90 = true; }
       if (cum >= c998) { p99InkDark = b; break; }
     }
 
-    const isDarkMode = p50 < 112;
+    const isDarkMode = p50 < 105 && p85 < 118;
     // Evaluasi pada orientasi terang (tinta gelap di kertas cerah) agar estimasi tepi konsisten
     const work = new Float32Array(N);
     for (let i = 0; i < N; i++) {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T12:59:00.455Z",
+  "generatedAt": "2026-12-01T13:50:13.786Z",
   "unit": {
     "blurMonotonic": true,
     "sharpMae": 0,
@@ -21,7 +21,7 @@
   },
   "browser": {
     "workerPerf": {
-      "totalMs": 415,
+      "totalMs": 401,
       "longTasks": []
     },
     "blurComparison": {

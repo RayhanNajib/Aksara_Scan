@@ -1294,15 +1294,19 @@ function executePipeline(roi) {
         }
       }
 
-      // Hitung median luminans latar untuk mendeteksi gambar teks terang di atas latar gelap
-      let cum = 0, medianLum = 255;
+      // Hitung median & p85 luminans latar: hanya balik warna bila gambar benar-benar berlatar gelap polos
+      // (p50 < 105 DAN p85 < 118), BUKAN foto kertas terang di atas keyboard/meja gelap.
+      let cum = 0, medianLum = 255, p85Lum = 255;
       const halfPx = (w * h) >> 1;
+      const p85Px = Math.floor(w * h * 0.85);
+      let got50 = false;
       for (let b = 0; b < 256; b++) {
         cum += lumHist[b];
-        if (cum >= halfPx) { medianLum = b; break; }
+        if (!got50 && cum >= halfPx) { medianLum = b; got50 = true; }
+        if (cum >= p85Px) { p85Lum = b; break; }
       }
       let yoloInputEl = sourceImage;
-      if (medianLum < 112) {
+      if (medianLum < 105 && p85Lum < 118) {
         for (let k = 0; k < gray.length; k++) gray[k] = 255 - gray[k];
         const invC = document.createElement('canvas');
         invC.width = CW; invC.height = CH;
