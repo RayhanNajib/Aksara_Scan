@@ -714,6 +714,17 @@ function yoloNms(candidates, sameCatIou = 0.42, crossCatIou = 0.72) {
       if ((cand.category === k.category || sameExclusiveGroup) && contain > 0.60) {
         suppress = true; break;
       }
+      // Aturan geometri Aksara Jawa: sandhangan sisi kiri/kanan (taling, tarung, wignyan, pangkon)
+      // tidak boleh menelan/membungkus penuh aksara pokok/pasangan berkeyakinan lebih tinggi.
+      const SIDE_SANDHANGAN = cand.category === 'sandhangan' &&
+        (cand.label === 'taling' || cand.label === 'tarung' || cand.label === 'wignyan' || cand.label === 'pangkon');
+      if (SIDE_SANDHANGAN && k.category !== 'sandhangan') {
+        const kh = Math.max(1, k.box[3] - k.box[1]);
+        const ch = Math.max(1, cand.box[3] - cand.box[1]);
+        if (contain >= 0.72 && (areaC > areaK * 1.35 || ch > kh * 1.48)) {
+          suppress = true; break;
+        }
+      }
     }
     if (!suppress) kept.push(cand);
   }
@@ -1143,7 +1154,15 @@ async function runYoloInferenceCore(CW, CH, rx, ry, w, h, sel, morphBin, yoloInp
   let stage2Stats = null;
   if (window.AksaraStage2 && window.AksaraStage2.getStatus().ready) {
     if (!silent) updateProgress(7, 'Tahap 7 · Verifikasi Stage-2 & Prototipe…');
-    const s2Out = await window.AksaraStage2.verifyDetections(kept, srcEl, CW, CH, yoloMeta);
+    let rawBgCanvas = null;
+    if (!enhanceReport || ((enhanceReport.rotateDeg || 0) === 0 && Math.abs(enhanceReport.deskewDeg || 0) < 0.5)) {
+      try {
+        rawBgCanvas = document.createElement('canvas');
+        rawBgCanvas.width = CW; rawBgCanvas.height = CH;
+        rawBgCanvas.getContext('2d', { willReadFrequently: true }).drawImage(rawSrcEl, 0, 0, CW, CH);
+      } catch (_e) { rawBgCanvas = null; }
+    }
+    const s2Out = await window.AksaraStage2.verifyDetections(kept, srcEl, CW, CH, yoloMeta, rawBgCanvas);
     kept = yoloNms(s2Out.detections, 0.42, 0.72);
     stage2Stats = s2Out.stats;
   } else {

@@ -62,6 +62,17 @@
     'geni': 'api',
     'angin': 'angin',
     'lemah': 'tanah',
+    'kura': 'kura',
+    'paru': 'paru',
+    'ragu': 'ragu',
+    'sumini': 'Sumini',
+    'bae': 'saja',
+    'baé': 'saja',
+    'wae': 'saja',
+    'waé': 'saja',
+    'saiki': 'sekarang',
+    'raup': 'cuci muka',
+    'maos': 'membaca',
   };
 
   const EXTRA_PHRASES = {
@@ -269,6 +280,19 @@
 
   function wordFrequencyScore(rawWord) {
     const clean = String(rawWord || '').toLowerCase().trim();
+    if (clean.includes('-')) {
+      const subs = clean.split('-').filter(Boolean);
+      if (subs.length === 2 && subs[0] === subs[1] && subs[0].length >= 3) {
+        const halfEv = wordFrequencyScore(subs[0]);
+        const dwiScore = halfEv.known ? (2 * halfEv.score + 2.6) : (subs[0].length * 1.15);
+        return {
+          known: true,
+          score: dwiScore,
+          tri: halfEv.tri,
+          info: { word: clean, bare: stripJavaneseAccents(clean), known: true, exact: true, meaning: subs[0] },
+        };
+      }
+    }
     const bare = stripJavaneseAccents(clean);
     const info = stemAndLookup(clean);
     const tri = getCharTrigramScore(clean);
@@ -307,9 +331,25 @@
     return tok[0] && tok[0] === tok[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep;
   }
 
+  // Kata dengan 'h' internal bermakna yang tidak boleh diluruhkan pada pembacaan PUJL
+  const KEEP_INTERNAL_H = new Set([
+    'tahu', 'sehat', 'bahwa', 'luhur', 'mahal', 'pahit', 'pihak', 'sahabat',
+    'rahasia', 'bahaya', 'bahasa', 'cahya', 'wahyu', 'rohani', 'lahir', 'mahir',
+    'saha', 'maha', 'daha', 'mahmud', 'sahur',
+  ]);
+
+  function tryDropInternalHiatusH(word) {
+    const low = String(word || '').toLowerCase();
+    if (!low || KEEP_INTERNAL_H.has(low) || !/[aiueoéèê]h[aiueoéèê]/.test(low)) return null;
+    if (directLookup(low)) return null;
+    const alt = low.replace(/([aiueoéèê])h([aiueoéèê])/g, '$1$2');
+    if (alt !== low && stemAndLookup(alt)) return alt;
+    return null;
+  }
+
   /**
    * Segmentasi klausa tanpa spasi atau ber-spasi tidak rapi memakai Pemrograman Dinamis (DP)
-   * berdasarkan skor unigram + kamus + char-trigram + afiks Jawa.
+   * berdasarkan skor unigram + kamus + char-trigram + afiks Jawa + aturan hiatus ha & dwilingga.
    */
   function segmentClauseWords(clauseStr) {
     const raw = String(clauseStr || '').trim();
@@ -320,6 +360,10 @@
     const outWords = [];
 
     for (const chunk of chunks) {
+      if (chunk === '|' || chunk === '·') {
+        outWords.push(chunk);
+        continue;
+      }
       // Pisahkan tanda baca pinggir (, . ; : ! ?)
       const m = chunk.match(/^([.,;:!?\"'()]*)(.*?)([.,;:!?\"'()]*)$/);
       const leadPunc = m ? m[1] : '';
@@ -332,16 +376,32 @@
       }
 
       const lower = body.toLowerCase();
+      // Pertahankan kata ulang/majemuk bertanda hubung agar tidak terpecah melintasi '-'
+      if (lower.includes('-')) {
+        const hyParts = lower.split('-').filter(Boolean);
+        if (hyParts.length >= 2 && (hyParts[0] === hyParts[1] || hyParts.every((p) => stemAndLookup(p)))) {
+          outWords.push(leadPunc + body + trailPunc);
+          continue;
+        }
+      }
       // Cek cepat jika utuh sudah dikenal & pendek (<= 11 huruf)
-      if (lower.length <= 11 && stemAndLookup(lower)) {
-        outWords.push(leadPunc + canonicalizeTokenAccent(body) + trailPunc);
-        continue;
+      if (lower.length <= 11) {
+        if (stemAndLookup(lower)) {
+          outWords.push(leadPunc + canonicalizeTokenAccent(body) + trailPunc);
+          continue;
+        }
+        const noHiatus = tryDropInternalHiatusH(lower);
+        if (noHiatus) {
+          outWords.push(leadPunc + canonicalizeTokenAccent(noHiatus) + trailPunc);
+          continue;
+        }
       }
 
       // DP pemecahan kata hingga panjang segmen 14 huruf
       const n = lower.length;
       const dp = new Array(n + 1).fill(-1e9);
       const prev = new Array(n + 1).fill(-1);
+      const outTok = new Array(n + 1).fill(null);
       dp[0] = 0;
 
       for (let i = 1; i <= n; i++) {
@@ -349,12 +409,53 @@
           const j = i - len;
           const piece = lower.slice(j, i);
           if (len === 1 && !['a', 'i', 'u', 'e', 'o'].includes(piece)) continue;
-          const ev = wordFrequencyScore(piece);
+
+          // 1) Evaluasi token langsung, peluruhan 'h' awal/hiatus (Pedoman Aksara Jawa), dan dwilingga
+          let chosenForm = body.slice(j, i);
+          let bestLocal = wordFrequencyScore(piece);
+
+          // Aturan hiatus 'ha' di tengah kata (contoh: sinahu -> sinau, bahe -> bae)
+          const hiatusForm = tryDropInternalHiatusH(piece);
+          if (hiatusForm) {
+            const hEv = wordFrequencyScore(hiatusForm);
+            if (hEv.known && hEv.score - 0.15 > bestLocal.score) {
+              bestLocal = { ...hEv, score: hEv.score - 0.15 };
+              chosenForm = hiatusForm;
+            }
+          }
+
+          // Aturan peluruhan 'ha' di awal potongan (contoh: hibu -> ibu)
+          if (piece.startsWith('h') && len >= 3 && 'aiueoéèê'.includes(piece[1]) && !KEEP_INTERNAL_H.has(piece)) {
+            const dropHead = piece.slice(1);
+            const dhEv = wordFrequencyScore(dropHead);
+            if (dhEv.known && dhEv.score - 0.25 > bestLocal.score) {
+              bestLocal = { ...dhEv, score: dhEv.score - 0.25 };
+              chosenForm = dropHead;
+            }
+          }
+
+          // Aturan kata ulang utuh (Dwilingga: kurakura -> kura-kura, paruparu -> paru-paru)
+          if (len >= 6 && len % 2 === 0) {
+            const halfLen = len / 2;
+            const half = piece.slice(0, halfLen);
+            if (half === piece.slice(halfLen)) {
+              const halfEv = wordFrequencyScore(half);
+              const dwiScore = halfEv.known
+                ? (2 * halfEv.score + 2.6)
+                : (halfLen * 1.15 - 0.4);
+              if (dwiScore > bestLocal.score) {
+                bestLocal = { known: true, score: dwiScore };
+                chosenForm = `${half}-${half}`;
+              }
+            }
+          }
+
           // Penalti kecil tiap batas kata tambahan sudah termasuk di wordFrequencyScore (-1.45)
-          const segScore = ev.score - (j > 0 ? 0.15 : 0);
+          const segScore = bestLocal.score - (j > 0 ? 0.15 : 0);
           if (dp[j] + segScore > dp[i]) {
             dp[i] = dp[j] + segScore;
             prev[i] = j;
+            outTok[i] = canonicalizeTokenAccent(chosenForm);
           }
         }
       }
@@ -367,7 +468,7 @@
       let cur = n;
       while (cur > 0) {
         const p = prev[cur];
-        parts.push(canonicalizeTokenAccent(body.slice(p, cur)));
+        parts.push(outTok[cur] || canonicalizeTokenAccent(body.slice(p, cur)));
         cur = p;
       }
       parts.reverse();
@@ -390,7 +491,7 @@
       .toLowerCase()
       .split(/\s+/)
       .map((w) => w.replace(/^[.,;:!?\"'()]+|[.,;:!?\"'()]+$/g, ''))
-      .filter(Boolean);
+      .filter((w) => Boolean(w) && w !== '|' && w !== '·');
 
     if (words.length === 0) {
       return { score: -10, segmented, words: [], knownRatio: 0, phraseHits: 0, wordMeta: [] };
@@ -456,6 +557,10 @@
 
     for (let i = 0; i < words.length; i++) {
       const rawTok = words[i];
+      if (rawTok === '|' || rawTok === '·') {
+        outParts.push(rawTok);
+        continue;
+      }
       const m = rawTok.match(/^([.,;:!?\"'()]*)(.*?)([.,;:!?\"'()]*)$/);
       const lead = m ? m[1] : '';
       const core = m ? m[2] : rawTok;
@@ -468,6 +573,18 @@
       totalContent += 1;
       const coreLower = core.toLowerCase();
       const bareCore = stripJavaneseAccents(coreLower);
+
+      // 0. Kata ulang bertanda hubung (kura-kura, paru-paru, ragu-ragu)
+      if (coreLower.includes('-')) {
+        const subParts = coreLower.split('-').map((sp) => {
+          const spInfo = stemAndLookup(sp);
+          if (spInfo && spInfo.meaning) return String(spInfo.meaning).split('/')[0].trim();
+          return sp;
+        });
+        outParts.push(lead + subParts.join('-') + trail);
+        matched += 1;
+        continue;
+      }
 
       // 1. Cek frasa 2 kata
       if (i + 1 < words.length) {

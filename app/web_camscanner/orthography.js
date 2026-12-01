@@ -745,6 +745,86 @@
     };
   }
 
+  /**
+   * Mendeteksi koridor pemisah kolom vertikal pada tabel/layout multi-kolom (konsisten di >= 2 baris)
+   * lalu memecah baris horizontal hanya pada koridor kolom sejati atau celah ekstrem (>= 2.8x lebar huruf).
+   */
+  function getClusterSpanX(cl) {
+    let left = cl.base.m.x0;
+    let right = cl.base.m.x1;
+    if (cl.pasangan && cl.pasangan.m) {
+      left = Math.min(left, cl.pasangan.m.x0);
+      right = Math.max(right, cl.pasangan.m.x1);
+    }
+    for (const s of (cl.sandhangans || [])) {
+      if (!s.m) continue;
+      if (s.label === 'taling') left = Math.min(left, s.m.x0);
+      right = Math.max(right, s.m.x1);
+    }
+    return { left, right };
+  }
+
+  function detectColumnGutters(lines) {
+    if (!lines || lines.length < 2) return [];
+    const allBase = lines.flat().filter((c) => !c.isPada && c.base && c.base.m);
+    if (!allBase.length) return [];
+    const widths = allBase.map((c) => c.base.m.w).sort((a, b) => a - b);
+    const heights = allBase.map((c) => c.base.m.h).sort((a, b) => a - b);
+    const medW = widths[Math.floor(widths.length / 2)] || 40;
+    const medH = heights[Math.floor(heights.length / 2)] || 40;
+    const minColGap = Math.max(medW * 1.40, medH * 1.45, 92);
+
+    const candidateGaps = [];
+    lines.forEach((ln, lineIdx) => {
+      for (let i = 1; i < ln.length; i++) {
+        const a = getClusterSpanX(ln[i - 1]);
+        const b = getClusterSpanX(ln[i]);
+        const gap = b.left - a.right;
+        if (gap >= minColGap) {
+          candidateGaps.push({ lineIdx, x0: a.right, x1: b.left, mid: (a.right + b.left) * 0.5, gap });
+        }
+      }
+    });
+
+    const gutters = [];
+    for (const cg of candidateGaps) {
+      // Pastikan ini benar-benar koridor tabel: minimal muncul celah di >= 2 baris berlainan yang selaras di X
+      const supportingLines = new Set(
+        candidateGaps
+          .filter((o) => o.mid >= cg.x0 && o.mid <= cg.x1)
+          .map((o) => o.lineIdx)
+      );
+      if (supportingLines.size >= 2) {
+        gutters.push(cg);
+      }
+    }
+    return gutters;
+  }
+
+  function splitLineIntoColumnSegments(ln, gutters) {
+    if (!ln || ln.length <= 1) return [ln];
+    const baseWidths = ln.filter((c) => !c.isPada && c.base && c.base.m).map((c) => c.base.m.w).sort((a, b) => a - b);
+    const baseHeights = ln.filter((c) => !c.isPada && c.base && c.base.m).map((c) => c.base.m.h).sort((a, b) => a - b);
+    const medW = baseWidths.length ? baseWidths[Math.floor(baseWidths.length / 2)] : 40;
+    const medH = baseHeights.length ? baseHeights[Math.floor(baseHeights.length / 2)] : 40;
+    const extremeSingleGap = Math.max(medW * 2.8, medH * 2.6, 195);
+
+    const segs = [[ln[0]]];
+    for (let i = 1; i < ln.length; i++) {
+      const prevSpan = getClusterSpanX(ln[i - 1]);
+      const curSpan = getClusterSpanX(ln[i]);
+      const gap = curSpan.left - prevSpan.right;
+      const mid = (prevSpan.right + curSpan.left) * 0.5;
+      const hitsGutter = (gutters || []).some((g) => mid >= g.x0 && mid <= g.x1 && gap >= Math.max(medW * 1.35, 85));
+      if (hitsGutter || gap >= extremeSingleGap) {
+        segs.push([ln[i]]);
+      } else {
+        segs[segs.length - 1].push(ln[i]);
+      }
+    }
+    return segs;
+  }
+
   function reconstructJavaneseText(detections, options) {
     const opts = options && typeof options === 'object' ? options : {};
     const { lines, orphanModifiers } = buildLinesFromDetections(detections || []);
@@ -793,29 +873,41 @@
     const allWordMeta = [];
     let anyBeamUsed = false;
 
+    const columnGutters = detectColumnGutters(lines);
     for (const ln of lines) {
-      const dec = opts.disableBeam
-        ? {
-            rawUnicode: ln.map((cl) => (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label)))).join(''),
-            unicode: '',
-            latin: '',
-            beamUsed: false,
-            wordMeta: [],
-          }
-        : refineLineWithConservativeBeam(ln);
+      const colSegments = splitLineIntoColumnSegments(ln, columnGutters);
+      const colRawUnis = [];
+      const colUnis = [];
+      const colLats = [];
 
-      if (opts.disableBeam) {
-        dec.unicode = dec.rawUnicode;
-        dec.latin = decodeClustersToLatin(
-          ln.map((cl) => (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label))))
-        );
+      for (const seg of colSegments) {
+        const dec = opts.disableBeam
+          ? {
+              rawUnicode: seg.map((cl) => (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label)))).join(''),
+              unicode: '',
+              latin: '',
+              beamUsed: false,
+              wordMeta: [],
+            }
+          : refineLineWithConservativeBeam(seg);
+
+        if (opts.disableBeam) {
+          dec.unicode = dec.rawUnicode;
+          dec.latin = decodeClustersToLatin(
+            seg.map((cl) => (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label))))
+          );
+        }
+
+        colRawUnis.push(dec.rawUnicode);
+        colUnis.push(dec.unicode);
+        colLats.push(dec.latin);
+        if (dec.beamUsed) anyBeamUsed = true;
+        (dec.wordMeta || []).forEach((wm) => allWordMeta.push(wm));
       }
 
-      rawLines.push(dec.rawUnicode);
-      uniLines.push(dec.unicode);
-      latLines.push(dec.latin);
-      if (dec.beamUsed) anyBeamUsed = true;
-      (dec.wordMeta || []).forEach((wm) => allWordMeta.push(wm));
+      rawLines.push(colRawUnis.join('   '));
+      uniLines.push(colUnis.join('   '));
+      latLines.push(colSegments.length > 1 ? colLats.join(' | ') : colLats[0]);
     }
 
     const unicodeText = uniLines.join('\n').trim() || '—';

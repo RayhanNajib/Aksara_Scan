@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T00:42:39.389Z",
+  "generatedAt": "2026-12-01T11:57:10.218Z",
   "unit": {
     "blurMonotonic": true,
     "sharpMae": 0,
@@ -21,17 +21,17 @@
   },
   "browser": {
     "workerPerf": {
-      "totalMs": 388,
+      "totalMs": 407,
       "longTasks": []
     },
     "blurComparison": {
-      "meanCerRaw": 32.22,
+      "meanCerRaw": 34.72,
       "meanCerEnh": 12.78,
       "items": [
         {
           "id": "hr_hw_02_motion_blur",
           "blurBefore": "sedang",
-          "cerWithoutEnhancer": 20,
+          "cerWithoutEnhancer": 30,
           "cerWithEnhancer": 20,
           "stage2Verified": 10,
           "stage2Rejected": 1

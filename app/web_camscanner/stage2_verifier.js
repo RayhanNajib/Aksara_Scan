@@ -232,37 +232,59 @@
     const y1 = Math.min(h - 1, Math.ceil(box[3]));
     const bw = x1 - x0 + 1;
     const bh = y1 - y0 + 1;
-    if (bw < 4 || bh < 4) return false;
+    if (bw < 6 || bh < 6) return false;
+
+    const pad = 8;
+    const ex0 = Math.max(0, x0 - pad);
+    const ey0 = Math.max(0, y0 - pad);
+    const ex1 = Math.min(w - 1, x1 + pad);
+    const ey1 = Math.min(h - 1, y1 + pad);
 
     const step = (bw * bh) > 1600 ? 2 : 1;
-    const hist = new Uint32Array(256);
-    let count = 0;
-    for (let y = y0; y <= y1; y += step) {
+    const innerHist = new Uint32Array(256);
+    const outerHist = new Uint32Array(256);
+    let innerCount = 0;
+    let outerCount = 0;
+
+    for (let y = ey0; y <= ey1; y += step) {
       const rowOff = y * w;
-      for (let x = x0; x <= x1; x += step) {
+      const inY = (y >= y0 && y <= y1);
+      for (let x = ex0; x <= ex1; x += step) {
         const idx = (rowOff + x) * 4;
         const lum = Math.round(0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2]);
-        hist[lum < 0 ? 0 : (lum > 255 ? 255 : lum)]++;
-        count++;
+        const b = lum < 0 ? 0 : (lum > 255 ? 255 : lum);
+        if (inY && x >= x0 && x <= x1) {
+          innerHist[b]++;
+          innerCount++;
+        } else {
+          outerHist[b]++;
+          outerCount++;
+        }
       }
     }
-    if (count < 9) return false;
+    if (innerCount < 9 || outerCount < 8) return false;
 
-    const t20 = count * 0.20;
-    const t50 = count * 0.50;
-    const t80 = count * 0.80;
-    let cum = 0, p20 = 0, p50 = 0, p80 = 0;
-    let got20 = false, got50 = false;
-    for (let b = 0; b < 256; b++) {
-      cum += hist[b];
-      if (!got20 && cum >= t20) { p20 = b; got20 = true; }
-      if (!got50 && cum >= t50) { p50 = b; got50 = true; }
-      if (cum >= t80) { p80 = b; break; }
-    }
+    const pct = (hArr, tot, q) => {
+      const target = tot * q;
+      let cum = 0;
+      for (let b = 0; b < 256; b++) {
+        cum += hArr[b];
+        if (cum >= target) return b;
+      }
+      return 255;
+    };
 
-    // Latar sangat gelap (keyboard/kabel/meja gelap) atau pola terang-di-atas-gelap
-    if (p80 < 82) return true;
-    if (p50 < 78 && (p80 - p20) > 42) return true;
+    const innerP50 = pct(innerHist, innerCount, 0.50);
+    const innerP80 = pct(innerHist, innerCount, 0.80);
+    const innerP90 = pct(innerHist, innerCount, 0.90);
+    const outerP50 = pct(outerHist, outerCount, 0.50);
+    const outerP80 = pct(outerHist, outerCount, 0.80);
+
+    // Permukaan non-kertas gelap (keyboard hitam, meja gelap, UI dark-mode):
+    // 1) Ring luar (+8 px) sangat gelap (< 82) sekaligus tidak berciri tinta hitam di atas kertas terang.
+    if (outerP80 < 82 && (innerP80 < 98 || innerP90 > outerP50 + 35)) return true;
+    // 2) Sekeliling luar gelap (< 88) dengan huruf/ikon terang di dalam kotak (light-on-dark).
+    if (outerP50 < 88 && innerP90 > outerP50 + 38) return true;
     return false;
   }
 
@@ -452,6 +474,78 @@
       }
     }
 
+    // 4. Penjaga Nglegena/Pada skala Latin yatim (tinggi jauh di bawah median aksara dasar di halaman sama)
+    if (medianBaseH >= 38) {
+      for (let i = 0; i < detections.length; i++) {
+        if (dropIdx.has(i) || !detections[i].box) continue;
+        const d = detections[i];
+        if (d.category !== 'nglegena' && d.category !== 'pada') continue;
+        const dh = d.box[3] - d.box[1];
+        if (dh < medianBaseH * 0.48) {
+          const suspicious = (d.nonAksaraProb || 0) >= 0.08 || (d.confidence || 0) < 0.72 ||
+            (d.protoSim !== undefined && d.protoSim < 0.85);
+          if (suspicious) {
+            dropIdx.add(i);
+          }
+        }
+      }
+    }
+
+    // 5. Aturan Geometri Sandhangan & Kaki+Suku Aksara Jawa:
+    //    (a) Taling/Tarung/Wignyan/Pangkon tidak membungkus penuh nglegena berkeyakinan tinggi.
+    //    (b) Nglegena bermutu rendah (protoSim < 0.58) tidak membungkus penuh sandhangan bawah (suku/cakra/keret)
+    //        di bawah kaki kanan nglegena sejajar.
+    const LOWER_MODS = new Set(['suku', 'cakra', 'keret']);
+    const SIDE_MODS = new Set(['taling', 'tarung', 'wignyan', 'pangkon']);
+    for (let i = 0; i < detections.length; i++) {
+      if (dropIdx.has(i) || !detections[i].box) continue;
+      const d = detections[i];
+      const [dx0, dy0, dx1, dy1] = d.box;
+      const dArea = Math.max(1, (dx1 - dx0) * (dy1 - dy0));
+      const dh = dy1 - dy0;
+
+      if (d.category === 'sandhangan' && SIDE_MODS.has(d.label)) {
+        for (let j = 0; j < detections.length; j++) {
+          if (i === j || dropIdx.has(j) || !detections[j].box) continue;
+          const b = detections[j];
+          if (b.category !== 'nglegena' && b.category !== 'pasangan') continue;
+          if ((b.confidence || 0) < 0.65) continue;
+          const [bx0, by0, bx1, by1] = b.box;
+          const bArea = Math.max(1, (bx1 - bx0) * (by1 - by0));
+          const bh = by1 - by0;
+          const iw = Math.max(0, Math.min(dx1, bx1) - Math.max(dx0, bx0));
+          const ih = Math.max(0, Math.min(dy1, by1) - Math.max(dy0, by0));
+          const containB = (iw * ih) / bArea;
+          if (containB >= 0.72 && (dArea > bArea * 1.35 || dh > bh * 1.48)) {
+            dropIdx.add(i);
+            break;
+          }
+        }
+      } else if (d.category === 'nglegena' && (d.protoSim ?? 1) < 0.58) {
+        const wrapsLowerMod = detections.some((m, j) => {
+          if (dropIdx.has(j) || !m.box || m.category !== 'sandhangan' || !LOWER_MODS.has(m.label)) return false;
+          if ((m.confidence || 0) < 0.62) return false;
+          const [mx0, my0, mx1, my1] = m.box;
+          const mArea = Math.max(1, (mx1 - mx0) * (my1 - my0));
+          const iw = Math.max(0, Math.min(dx1, mx1) - Math.max(dx0, mx0));
+          const ih = Math.max(0, Math.min(dy1, my1) - Math.max(dy0, my0));
+          return (iw * ih) / mArea >= 0.62;
+        });
+        if (wrapsLowerMod) {
+          const hasUpperAnchor = detections.some((a, j) => {
+            if (i === j || dropIdx.has(j) || !a.box || a.category !== 'nglegena') return false;
+            if ((a.protoSim ?? 1) < (d.protoSim ?? 0) + 0.20) return false;
+            const [ax0, ay0, ax1] = a.box;
+            const hOv = Math.max(0, Math.min(dx1, ax1) - Math.max(dx0, ax0));
+            return ay0 < dy0 - Math.max(12, dh * 0.16) && hOv >= Math.min(dx1 - dx0, ax1 - ax0) * 0.35;
+          });
+          if (hasUpperAnchor) {
+            dropIdx.add(i);
+          }
+        }
+      }
+    }
+
     if (!dropIdx.size) return { detections, contextRejected: 0 };
     return {
       detections: detections.filter((_, idx) => !dropIdx.has(idx)),
@@ -463,7 +557,7 @@
    * Verifikasi kandidat deteksi Tahap-1 menggunakan aksara_embed.onnx + reference_prototypes.json.
    * Menolak distraktor Latin/tembok (kelas #55) & memperbarui topK + referenceMatches[].
    */
-  async function verifyDetections(candidates, srcCanvas, srcW, srcH, yoloMeta) {
+  async function verifyDetections(candidates, srcCanvas, srcW, srcH, yoloMeta, rawBgCanvas) {
     if (!state.ready || !candidates || candidates.length === 0) {
       return {
         detections: candidates || [],
@@ -512,8 +606,9 @@
     const keptOut = [];
     const rejectedBoxes = [];
     let relabeled = 0, rejectedNonAksara = 0, abstained = 0;
-    const srcCtx = srcCanvas && typeof srcCanvas.getContext === 'function' ? srcCanvas.getContext('2d') : null;
-    const srcImgData = srcCtx ? srcCtx.getImageData(0, 0, srcW, srcH).data : null;
+    const bgSource = rawBgCanvas || srcCanvas;
+    const bgCtx = bgSource && typeof bgSource.getContext === 'function' ? bgSource.getContext('2d') : null;
+    const srcImgData = bgCtx ? bgCtx.getImageData(0, 0, srcW, srcH).data : null;
 
     for (let i = 0; i < candidates.length; i++) {
       const d = candidates[i];
@@ -660,6 +755,18 @@
         const margin = bestFused - Math.max(0, secFused);
         const curSim = protoMaxSim[d2.classIdx];
         d2.protoSim = Number(curSim.toFixed(4));
+        if (d2.confidence < cfg.base_conf_min && d2.category !== 'sandhangan') {
+          rejectedNonAksara++;
+          if (d.box) {
+            rejectedBoxes.push({
+              x0: d.box[0], y0: d.box[1], x1: d.box[2], y1: d.box[3],
+              w: d.box[2] - d.box[0], h: d.box[3] - d.box[1],
+              cx: (d.box[0] + d.box[2]) * 0.5, cy: (d.box[1] + d.box[3]) * 0.5,
+              s2NegProb, detConf: d2.confidence,
+            });
+          }
+          continue;
+        }
         if (bestFused < cfg.abstain_thr || (margin < cfg.abstain_margin && curSim < cfg.abstain_proto_min)) {
           d2.isUncertain = true;
           abstained++;
