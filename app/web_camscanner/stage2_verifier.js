@@ -220,6 +220,52 @@
    *  2) Dua tanda kecil (h < 0.48 * medianBaseH) berdampingan sejajar di atas satu aksara besar
    *     (mis. label "ca/ta/sa/ga" di atas huruf tulisan tangan) ditolak sebagai spillover Latin.
    */
+  /**
+   * Deteksi permukaan non-kertas yang gelap (mis. tombol keyboard hitam, kabel, meja gelap)
+   * atau teks terang di atas latar gelap (light-on-dark).
+   */
+  function isNonPaperDarkRegion(imgData, w, h, box) {
+    if (!imgData || !box) return false;
+    const x0 = Math.max(0, Math.floor(box[0]));
+    const y0 = Math.max(0, Math.floor(box[1]));
+    const x1 = Math.min(w - 1, Math.ceil(box[2]));
+    const y1 = Math.min(h - 1, Math.ceil(box[3]));
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+    if (bw < 4 || bh < 4) return false;
+
+    const step = (bw * bh) > 1600 ? 2 : 1;
+    const hist = new Uint32Array(256);
+    let count = 0;
+    for (let y = y0; y <= y1; y += step) {
+      const rowOff = y * w;
+      for (let x = x0; x <= x1; x += step) {
+        const idx = (rowOff + x) * 4;
+        const lum = Math.round(0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2]);
+        hist[lum < 0 ? 0 : (lum > 255 ? 255 : lum)]++;
+        count++;
+      }
+    }
+    if (count < 9) return false;
+
+    const t20 = count * 0.20;
+    const t50 = count * 0.50;
+    const t80 = count * 0.80;
+    let cum = 0, p20 = 0, p50 = 0, p80 = 0;
+    let got20 = false, got50 = false;
+    for (let b = 0; b < 256; b++) {
+      cum += hist[b];
+      if (!got20 && cum >= t20) { p20 = b; got20 = true; }
+      if (!got50 && cum >= t50) { p50 = b; got50 = true; }
+      if (cum >= t80) { p80 = b; break; }
+    }
+
+    // Latar sangat gelap (keyboard/kabel/meja gelap) atau pola terang-di-atas-gelap
+    if (p80 < 82) return true;
+    if (p50 < 78 && (p80 - p20) > 42) return true;
+    return false;
+  }
+
   function pruneLatinContextAndTwinLabels(detections, rejectedBoxes) {
     if (!detections.length) return { detections, contextRejected: 0 };
 
@@ -466,9 +512,20 @@
     const keptOut = [];
     const rejectedBoxes = [];
     let relabeled = 0, rejectedNonAksara = 0, abstained = 0;
+    const srcCtx = srcCanvas && typeof srcCanvas.getContext === 'function' ? srcCanvas.getContext('2d') : null;
+    const srcImgData = srcCtx ? srcCtx.getImageData(0, 0, srcW, srcH).data : null;
 
     for (let i = 0; i < candidates.length; i++) {
       const d = candidates[i];
+      if (d.box && isNonPaperDarkRegion(srcImgData, srcW, srcH, d.box)) {
+        rejectedNonAksara++;
+        rejectedBoxes.push({
+          x0: d.box[0], y0: d.box[1], x1: d.box[2], y1: d.box[3],
+          w: d.box[2] - d.box[0], h: d.box[3] - d.box[1],
+          cx: (d.box[0] + d.box[2]) * 0.5, cy: (d.box[1] + d.box[3]) * 0.5,
+        });
+        continue;
+      }
       if (!idxMap.has(i)) {
         if (d.confidence >= cfg.base_conf_min) keptOut.push(d);
         continue;
