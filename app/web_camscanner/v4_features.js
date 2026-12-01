@@ -210,11 +210,115 @@
     }
   }
 
+  let inspModalCategory = 'all';
+
   function filterGridButtons(q) {
     const query = (q || '').trim().toLowerCase();
     $$('#correctionGrid .correction-btn').forEach((btn) => {
-      const lbl = btn.dataset.label || '';
-      btn.hidden = Boolean(query && !lbl.includes(query));
+      const cat = btn.dataset.category || 'nglegena';
+      const searchStr = btn.dataset.search || btn.dataset.label || '';
+      const catOk = inspModalCategory === 'all' || cat === inspModalCategory;
+      const qOk = !query || searchStr.includes(query);
+      btn.hidden = !(catOk && qOk);
+    });
+  }
+
+  function renderWordInspector(reconstructed, _detections) {
+    const grid = $('#wordsCompositionGrid');
+    if (!grid) return;
+    grid.replaceChildren();
+
+    const comps = reconstructed && Array.isArray(reconstructed.wordCompositions)
+      ? reconstructed.wordCompositions
+      : [];
+
+    if (!comps.length) {
+      grid.innerHTML = '<p style="font-size:12.5px;color:var(--text-sub);margin:4px 0;">Gunakan Mode Cerdas Lengkap (55 Kelas) untuk melihat rincian penyusun setiap kata dari aksara dan sandhangan.</p>';
+      return;
+    }
+
+    comps.forEach((wc) => {
+      const card = document.createElement('div');
+      card.className = `word-comp-card ${!wc.known ? 'is-uncertain' : ''}`;
+
+      const head = document.createElement('div');
+      head.className = 'word-comp-card__head';
+      const wordMain = document.createElement('div');
+      wordMain.className = 'word-comp-card__title';
+      wordMain.innerHTML = `<span class="word-comp-card__latin">${wc.word}</span><span class="word-comp-card__uni">${wc.unicode || '—'}</span>`;
+      const meta = document.createElement('span');
+      meta.className = `word-comp-card__status ${wc.known ? 'is-ok' : 'is-warn'}`;
+      meta.textContent = wc.known
+        ? (wc.meaning ? String(wc.meaning).split('/')[0].trim() : 'Ada di kamus')
+        : `Perlu cek · ${Math.round((wc.minConf || 0) * 100)}%`;
+      head.append(wordMain, meta);
+      card.appendChild(head);
+
+      const formula = document.createElement('div');
+      formula.className = 'word-comp-card__formula';
+      wc.clusters.forEach((cl, cIdx) => {
+        if (cIdx > 0) {
+          const plus = document.createElement('span');
+          plus.className = 'word-comp-plus';
+          plus.textContent = '+';
+          formula.appendChild(plus);
+        }
+        const clWrap = document.createElement('div');
+        clWrap.className = 'word-comp-cluster';
+        cl.parts.forEach((part) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `comp-chip comp-chip--${part.role}`;
+          chip.title = `Klik untuk koreksi "${part.label}" (${Math.round((part.conf || 1) * 100)}%)`;
+          chip.innerHTML = `<span class="comp-chip__uni">${part.unicode || ''}</span><span>${part.label}</span>`;
+          chip.addEventListener('mouseenter', () => {
+            if (typeof part.detIdx === 'number') window.AksaraApp?.highlightGlyph(part.detIdx);
+          });
+          chip.addEventListener('mouseleave', () => {
+            window.AksaraApp?.highlightGlyph(-1);
+          });
+          chip.addEventListener('click', () => {
+            if (typeof part.detIdx === 'number') window.AksaraApp?.openCorrectionModal(part.detIdx);
+          });
+          clWrap.appendChild(chip);
+        });
+        formula.appendChild(clWrap);
+      });
+      card.appendChild(formula);
+
+      if (Array.isArray(wc.suggestions) && wc.suggestions.length > 0) {
+        const sugRow = document.createElement('div');
+        sugRow.className = 'word-comp-card__sugs';
+        const lbl = document.createElement('span');
+        lbl.textContent = 'Saran kata:';
+        sugRow.appendChild(lbl);
+        wc.suggestions.slice(0, 3).forEach((sg) => {
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'sug-pill';
+          sb.textContent = sg.meaning ? `${sg.word} (${String(sg.meaning).split('/')[0]})` : sg.word;
+          sb.title = 'Klik untuk mencatat koreksi ejaan kata';
+          sb.addEventListener('click', () => {
+            appendCorrEntry({ type: 'word_card_suggestion', from: wc.word, to: sg.word });
+            wordMain.querySelector('.word-comp-card__latin').textContent = sg.word;
+            meta.className = 'word-comp-card__status is-ok';
+            meta.textContent = sg.meaning ? String(sg.meaning).split('/')[0].trim() : 'Dikoreksi';
+            card.classList.remove('is-uncertain');
+            const outLatEl = document.getElementById('outSentenceLatin');
+            const outIdEl = document.getElementById('outIndonesian');
+            if (outLatEl) {
+              outLatEl.textContent = outLatEl.textContent.replace(new RegExp(`\\b${wc.cleanWord}\\b`, 'i'), sg.word);
+              if (outIdEl && window.AksaraLexicon?.translateJavaneseTokens) {
+                outIdEl.textContent = window.AksaraLexicon.translateJavaneseTokens(outLatEl.textContent);
+              }
+            }
+          });
+          sugRow.appendChild(sb);
+        });
+        card.appendChild(sugRow);
+      }
+
+      grid.appendChild(card);
     });
   }
 
@@ -223,6 +327,23 @@
     if (filterEl) {
       filterEl.addEventListener('input', (e) => filterGridButtons(e.target.value));
     }
+    $$('.insp-cat-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $$('.insp-cat-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        inspModalCategory = btn.dataset.iccat || 'all';
+        filterGridButtons($('#inspClassFilter')?.value || '');
+      });
+    });
+    $$('.insp-mode-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $$('.insp-mode-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.inspmode || 'words';
+        if ($('#tabInspWords')) $('#tabInspWords').hidden = target !== 'words';
+        if ($('#tabInspGlyphs')) $('#tabInspGlyphs').hidden = target !== 'glyphs';
+      });
+    });
     const histBtn = $('#btnViewCorrHistory');
     if (histBtn) {
       histBtn.addEventListener('click', () => {
@@ -235,6 +356,59 @@
     window.addEventListener('aksara:correction', (ev) => {
       if (ev.detail) appendCorrEntry(ev.detail);
     });
+  }
+
+  function initAboutFontPreview() {
+    const chips = $$('.about-font-preset');
+    const previewAks = $('#aboutFontPreviewAksara');
+    const previewLat = $('#aboutFontPreviewLat');
+    const previewParts = $('#aboutFontPreviewParts');
+    const sizeRange = $('#aboutFontSizeRange');
+    if (!previewAks) return;
+
+    const PRESETS = {
+      sinau: {
+        aks: 'ꦱꦶꦤꦲꦸ ꦲꦏ꧀ꦱꦫ ꦗꦮ',
+        lat: 'Sinau Aksara Jawa',
+        parts: '[sa+wulu ꦱꦶ] + [na ꦤ] + [ha+suku ꦲꦸ] · [ha ꦲ] + [ka+p_sa ꦏ꧀ꦱ] + [ra ꦫ] · [ja ꦗ] + [wa ꦮ]',
+      },
+      wedang: {
+        aks: 'ꦮꦺꦢꦁ ꦧꦸꦧꦸꦏ꧀ ꦠꦤ꧀ꦥ ꦒꦸꦭ',
+        lat: 'Wédang bubuk tanpa gula',
+        parts: '[wa+taling ꦮꦺ] + [da+cecak ꦢꦁ] · [ba+suku ꦧꦸ] + [ba+suku ꦧꦸ] + [ka+pangkon ꦏ꧀]',
+      },
+      becik: {
+        aks: 'ꦧꦼꦕꦶꦏ꧀ ꦏꦼꦠꦶꦠꦶꦏ꧀ ꦲꦭ ꦏꦼꦠꦫ',
+        lat: 'Becik ketitik ala ketara',
+        parts: '[ba+pepet ꦧꦼ] + [ca+wulu ꦕꦶ] + [ka+p_ka ꦏ꧀ꦏ] · [ta+pepet] ...',
+      },
+      pangkur: {
+        aks: 'ꦩꦶꦁꦏꦂ ꦩꦶꦁꦏꦸꦂ ꦲꦶꦁ ꦲꦔ꧀ꦏꦫ',
+        lat: 'Mingkar-mingkur ing angkara',
+        parts: '[ma+wulu+cecak ꦩꦶꦁ] + [ka+layar ꦏꦂ] · [ma+wulu+cecak ꦩꦶꦁ] + [ka+suku+layar ꦏꦸꦂ]',
+      },
+    };
+
+    chips.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chips.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = PRESETS[btn.dataset.preset] || PRESETS.sinau;
+        previewAks.classList.remove('is-anim');
+        void previewAks.offsetWidth;
+        previewAks.textContent = p.aks;
+        previewAks.classList.add('is-anim');
+        if (previewLat) previewLat.textContent = p.lat;
+        if (previewParts) previewParts.textContent = p.parts;
+      });
+    });
+
+    if (sizeRange) {
+      sizeRange.addEventListener('input', (e) => {
+        previewAks.style.fontSize = `${e.target.value}px`;
+        if ($('#aboutFontSizeVal')) $('#aboutFontSizeVal').textContent = `${e.target.value} px`;
+      });
+    }
   }
 
   // ==========================================================================
@@ -692,10 +866,12 @@
     initBatchUI();
     initHistoryUI();
     initProtoExplorerUI();
+    initAboutFontPreview();
   });
 
   window.AksaraV4 = {
     renderInspector,
+    renderWordInspector,
     queueBatchFiles,
     renderProtoBank,
     renderRecentScans,

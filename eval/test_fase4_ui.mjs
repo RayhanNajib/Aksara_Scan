@@ -237,7 +237,7 @@ async function main() {
     });
 
     await page.goto(`${url}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-2'), null, { timeout: 45000 });
+    await page.waitForFunction(() => document.querySelector('#engineStatus')?.dataset.stage2Ready === '1', null, { timeout: 45000 });
     await page.waitForTimeout(150);
 
     // Cek Pengungkapan Bertahap sebelum upload
@@ -298,9 +298,18 @@ async function main() {
     const darkWbAudit = await runWcagAndAntiSlopAudit(page);
     report.matrix.push(darkWbAudit);
 
-    // Uji Inspektor Referensi Stage-2 (klik kartu glif pertama)
+    // Verifikasi Tab Per Kata & Tab Per Aksara lalu uji Inspektor Referensi Stage-2
+    const wordCardCount = await page.locator('#wordsCompositionGrid .word-comp-card').count();
+    assert.ok(wordCardCount >= 4, `Tab Per Kata menampilkan rincian komposisi kata (${wordCardCount})`);
+    await page.click('#btnTabGlyphs');
+    await page.waitForTimeout(80);
     await page.locator('#glyphsGrid .glyph-card').first().click();
     await page.waitForTimeout(120);
+    await page.fill('#inspClassFilter', 'vokal i');
+    await page.waitForTimeout(60);
+    const searchHits = await page.locator('#correctionGrid .correction-btn:not([hidden])').count();
+    assert.ok(searchHits >= 1 && searchHits <= 5, `Pencarian 'vokal i' menyaring tepat (${searchHits})`);
+    await page.fill('#inspClassFilter', '');
     const inspCheck = await page.evaluate(() => ({
       modalOpen: !document.querySelector('#correctionModal').hidden,
       candRows: document.querySelectorAll('#inspTop3List .cand-row').length,
@@ -322,8 +331,12 @@ async function main() {
     report.matrix.push(lightWbAudit);
     await page.screenshot({ path: path.join(SHOT_DIR, '04_workbench_1440_light.png'), fullPage: true });
 
-    // Uji Bank Prototipe (56 Kelas) & Kamus di Lab & Referensi
+    // Uji Bank Prototipe (56 Kelas) & Lab Citra Slider Anti-Lag & Kamus di Lab & Referensi
     await page.click('[data-nav="lab"]');
+    await page.waitForTimeout(80);
+    await page.locator('#otsuRange').fill('155');
+    await page.locator('#otsuRange').dispatchEvent('input');
+    await page.waitForTimeout(80);
     await page.click('[data-labtab="proto"]');
     await page.waitForTimeout(120);
     const protoCountAll = await page.locator('#protoBankGrid .proto-card').count();
@@ -356,14 +369,20 @@ async function main() {
     assert.equal(batchTexts.canExport, true, 'Ekspor batch aktif setelah selesai');
     report.checks.batch = batchTexts;
 
-    // Uji Tentang (Mode Read & Atribusi CC BY / SIL OFL)
+    // Uji Tentang (Portrait, Preview Interaktif Font & Sumber + Atribusi CC BY / SIL OFL)
     await page.click('[data-nav="about"]');
+    await page.waitForTimeout(120);
+    await page.click('.about-font-preset[data-preset="pangkur"]');
     await page.waitForTimeout(100);
     const aboutOk = await page.evaluate(() => {
       const txt = document.querySelector('#viewAbout').innerText;
-      return txt.includes('CC BY 4.0') && txt.includes('SIL Open Font License') && txt.includes('Muhammad Rayhan Najib');
+      const fontStage = document.querySelector('#aboutFontPreviewLat')?.textContent || '';
+      return txt.includes('CC BY 4.0') && txt.includes('SIL Open Font License') &&
+        txt.includes('Muhammad Rayhan Najib') && fontStage.includes('Mingkar-mingkur');
     });
-    assert.equal(aboutOk, true, 'Tab Tentang memuat atribusi CC BY, SIL OFL, dan identitas tim');
+    assert.equal(aboutOk, true, 'Tab Tentang memuat portrait tim, preview font interaktif, dan sumber/lisensi');
+    report.matrix.push(await runWcagAndAntiSlopAudit(page));
+    await page.screenshot({ path: path.join(SHOT_DIR, '08_about_1440_dark.png'), fullPage: true });
 
     // Uji Riwayat IndexedDB sesudah reload + Kasus Ekstrem: Kanvas kosong & Foto sangat besar 2600x1800
     await page.click('[data-nav="scanner"]');
@@ -405,7 +424,7 @@ async function main() {
     });
 
     await pageMob.goto(`${url}/index.html`, { waitUntil: 'domcontentloaded' });
-    await pageMob.waitForFunction(() => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-2'), null, { timeout: 45000 });
+    await pageMob.waitForFunction(() => document.querySelector('#engineStatus')?.dataset.stage2Ready === '1', null, { timeout: 45000 });
     await pageMob.screenshot({ path: path.join(SHOT_DIR, '05_landing_390_dark.png'), fullPage: true });
     report.matrix.push(await runWcagAndAntiSlopAudit(pageMob));
 

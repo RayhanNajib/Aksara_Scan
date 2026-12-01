@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T11:57:11.225Z",
+  "generatedAt": "2026-12-01T12:59:23.307Z",
   "matrix": [
     {
       "theme": "dark",
@@ -220,11 +220,11 @@
         }
       ],
       "minTokenContrast": 5.95,
-      "minLiveContrast": 8.16,
+      "minLiveContrast": 6.56,
       "lowestLiveItem": {
-        "tag": "BUTTON",
-        "cls": "btn btn--accent btn--pill btn--sm",
-        "ratio": 8.16
+        "tag": "P",
+        "cls": "insp-panel__hint",
+        "ratio": 6.56
       },
       "antiSlop": {
         "wayangCount": 0,
@@ -353,6 +353,123 @@
       "horizontalOverflowPx": 0
     },
     {
+      "theme": "light",
+      "width": 1440,
+      "tokenPairs": [
+        {
+          "fgVar": "--text-main",
+          "bgVar": "--bg-primary",
+          "fg": "#24160e",
+          "bg": "#f6efe0",
+          "ratio": 15.33,
+          "pass": true
+        },
+        {
+          "fgVar": "--text-main",
+          "bgVar": "--bg-surface",
+          "fg": "#24160e",
+          "bg": "#ffffff",
+          "ratio": 17.56,
+          "pass": true
+        },
+        {
+          "fgVar": "--text-main",
+          "bgVar": "--bg-panel",
+          "fg": "#24160e",
+          "bg": "#faf6ec",
+          "ratio": 16.27,
+          "pass": true
+        },
+        {
+          "fgVar": "--text-muted",
+          "bgVar": "--bg-surface",
+          "fg": "#4d3728",
+          "bg": "#ffffff",
+          "ratio": 11.1,
+          "pass": true
+        },
+        {
+          "fgVar": "--text-muted",
+          "bgVar": "--bg-panel",
+          "fg": "#4d3728",
+          "bg": "#faf6ec",
+          "ratio": 10.28,
+          "pass": true
+        },
+        {
+          "fgVar": "--text-sub",
+          "bgVar": "--bg-panel",
+          "fg": "#654d3c",
+          "bg": "#faf6ec",
+          "ratio": 7.26,
+          "pass": true
+        },
+        {
+          "fgVar": "--text-sub",
+          "bgVar": "--bg-sunken",
+          "fg": "#654d3c",
+          "bg": "#ebe1cb",
+          "ratio": 6.03,
+          "pass": true
+        },
+        {
+          "fgVar": "--accent-text",
+          "bgVar": "--bg-surface",
+          "fg": "#804f07",
+          "bg": "#ffffff",
+          "ratio": 6.91,
+          "pass": true
+        },
+        {
+          "fgVar": "--nav-active-text",
+          "bgVar": "--nav-active-bg",
+          "fg": "#f4ead5",
+          "bg": "#1f2a44",
+          "ratio": 11.93,
+          "pass": true
+        },
+        {
+          "fgVar": "--btn-accent-text",
+          "bgVar": "--btn-accent-bg",
+          "fg": "#1a1106",
+          "bg": "#c89236",
+          "ratio": 6.76,
+          "pass": true
+        },
+        {
+          "fgVar": "--lontar",
+          "bgVar": "--bg-surface",
+          "fg": "#236133",
+          "bg": "#ffffff",
+          "ratio": 7.42,
+          "pass": true
+        },
+        {
+          "fgVar": "--bata",
+          "bgVar": "--bg-surface",
+          "fg": "#a8311b",
+          "bg": "#ffffff",
+          "ratio": 6.73,
+          "pass": true
+        }
+      ],
+      "minTokenContrast": 6.03,
+      "minLiveContrast": 6.76,
+      "lowestLiveItem": {
+        "tag": "BUTTON",
+        "cls": "btn btn--accent btn--pill btn--sm",
+        "ratio": 6.76
+      },
+      "antiSlop": {
+        "wayangCount": 0,
+        "gradientText": [],
+        "uppercaseHeaders": [],
+        "nestedCards": [],
+        "thickBorders": []
+      },
+      "horizontalOverflowPx": 0
+    },
+    {
       "theme": "dark",
       "width": 390,
       "tokenPairs": [
@@ -571,11 +688,11 @@
         }
       ],
       "minTokenContrast": 5.95,
-      "minLiveContrast": 8.16,
+      "minLiveContrast": 6.56,
       "lowestLiveItem": {
-        "tag": "BUTTON",
-        "cls": "btn btn--accent btn--pill btn--sm",
-        "ratio": 8.16
+        "tag": "P",
+        "cls": "insp-panel__hint",
+        "ratio": 6.56
       },
       "antiSlop": {
         "wayangCount": 0,

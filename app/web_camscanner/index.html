@@ -73,54 +73,77 @@
          VIEW 1: PEMINDAI UTAMA (Progressive Disclosure: Dropzone -> Split Workbench)
          ====================================================================== -->
     <section id="viewScanner" data-view="scanner">
-      <!-- Tahap A: Unggah Bebas Friksi (Tampil sebelum gambar masuk) -->
+      <!-- Tahap A: Layar Utama Ramah Awam & Informatif -->
       <div class="scanner-landing" id="scannerEmptyWrap">
-        <div class="landing-head">
-          <h1 class="page-title">Pemindai Aksara Jawa</h1>
-          <p class="page-sub">Baca naskah cetak maupun tulisan tangan menjadi Unicode, ejaan Latin, dan arti bahasa Indonesia langsung di peramban Anda tanpa mengirim berkas keluar perangkat.</p>
-        </div>
+        <div class="landing-hero">
+          <div class="landing-hero__copy">
+            <span class="hero-pill">100% Lokal di Perangkat · Gratis &amp; Bisa Offline</span>
+            <h1 class="page-title hero-title">Baca Foto Aksara Jawa Jadi Teks Latin Seketika</h1>
+            <p class="page-sub">Cukup upload foto catatan buku tulis, soal sekolah, atau naskah cetak. Pemindai otomatis membaca huruf dasar, pasangan, hingga sandhangan dan menampilkan rincian penyusun tiap kata agar mudah diperiksa.</p>
 
-        <div class="dropzone" id="dropzone" tabindex="0" role="region" aria-label="Area unggah gambar aksara Jawa">
-          <div class="dropzone__glyph" aria-hidden="true">ꦲꦤꦕꦫꦏ</div>
-          <p class="dropzone__title">Letakkan foto aksara Jawa di sini, atau tempel dengan <code>Ctrl+V</code></p>
-          <div class="format-chips" aria-label="Format yang didukung">
-            <span class="chip">PNG</span>
-            <span class="chip">JPG</span>
-            <span class="chip">WebP</span>
-            <span class="chip">Foto Buram</span>
-            <span class="chip">Tinta Warna</span>
-            <span class="chip">Mode Gelap</span>
+            <div class="hero-script-ribbon" aria-hidden="true">
+              <div class="hero-ribbon-track">
+                <span class="hero-glyph-tile" style="--d:0s"><i>ꦲ</i><small>ha</small></span>
+                <span class="hero-glyph-tile" style="--d:0.25s"><i>ꦤ</i><small>na</small></span>
+                <span class="hero-glyph-tile" style="--d:0.5s"><i>ꦕ</i><small>ca</small></span>
+                <span class="hero-glyph-tile" style="--d:0.75s"><i>ꦫ</i><small>ra</small></span>
+                <span class="hero-glyph-tile" style="--d:1.0s"><i>ꦏ</i><small>ka</small></span>
+                <span class="hero-glyph-sep">→</span>
+                <span class="hero-latin-preview">hanacaraka</span>
+              </div>
+            </div>
           </div>
-          <div class="btn-group">
-            <button type="button" class="btn btn--accent btn--pill" id="btnFile">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-              <span>Pilih Berkas</span>
-            </button>
-            <button type="button" class="btn btn--pill" id="btnCam">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-              <span>Ambil dari Kamera</span>
-            </button>
+
+          <div class="dropzone" id="dropzone" tabindex="0" role="region" aria-label="Area upload gambar dokumen">
+            <div class="dropzone__icon-wrap" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone__title">Upload Foto atau Dokumen di Sini</p>
+            <p class="dropzone__desc">Seret gambar ke kotak ini, tempel screenshot (<code>Ctrl+V</code>), atau ambil langsung dengan kamera HP</p>
+            <div class="format-chips" aria-label="Format yang didukung">
+              <span class="chip">PNG / JPG</span>
+              <span class="chip">Buku Bergaris</span>
+              <span class="chip">Pulpen Warna</span>
+              <span class="chip">Foto Agak Buram</span>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn btn--accent btn--pill" id="btnFile">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Upload Gambar</span>
+              </button>
+              <button type="button" class="btn btn--pill" id="btnCam">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                <span>Buka Kamera</span>
+              </button>
+            </div>
           </div>
         </div>
 
         <div class="sample-strip" aria-label="Contoh Uji 1-Klik">
-          <span class="sample-strip__label">Atau uji cepat dengan contoh bawaan</span>
+          <div class="sample-strip__head">
+            <span class="sample-strip__label">Belum punya foto? Coba langsung dengan contoh ini</span>
+            <small class="sample-strip__sub">Klik salah satu kartu untuk melihat proses deteksi otomatis</small>
+          </div>
           <div class="sample-pills">
             <button type="button" class="demo-card sample-pill" data-src="./sample_1.png">
-              <img class="demo-card__thumb" src="./sample_1.png" alt="Naskah polos">
-              <span>Naskah Polos</span>
+              <img class="demo-card__thumb" src="./sample_1.png" alt="Naskah cetak polos">
+              <span class="demo-card__meta"><b>Naskah Polos</b><small>Huruf cetak bersih</small></span>
             </button>
             <button type="button" class="demo-card sample-pill" data-src="./sample_2.png">
-              <img class="demo-card__thumb" src="./sample_2.png" alt="Kisi 20 Aksara">
-              <span>Kisi 20 Aksara</span>
+              <img class="demo-card__thumb" src="./sample_2.png" alt="Kisi 20 Aksara dasar">
+              <span class="demo-card__meta"><b>Kisi 20 Aksara</b><small>Carakan Ha–Nga</small></span>
             </button>
             <button type="button" class="demo-card sample-pill" data-src="./sample_3.png">
-              <img class="demo-card__thumb" src="./sample_3.png" alt="Tulisan tangan">
-              <span>Tulisan Tangan</span>
+              <img class="demo-card__thumb" src="./sample_3.png" alt="Tulisan tangan di buku">
+              <span class="demo-card__meta"><b>Tulisan Tangan</b><small>Goresan pena di buku</small></span>
             </button>
             <button type="button" class="demo-card sample-pill" data-src="./sample_4.png">
-              <img class="demo-card__thumb" src="./sample_4.png" alt="Kalimat berpasangan">
-              <span>Kalimat Berpasangan</span>
+              <img class="demo-card__thumb" src="./sample_4.png" alt="Kalimat berpasangan lengkap">
+              <span class="demo-card__meta"><b>Kalimat Lengkap</b><small>Pasangan &amp; sandhangan</small></span>
             </button>
           </div>
         </div>
@@ -128,33 +151,53 @@
         <!-- Riwayat Pindai Lokal (muncul hanya jika ada data di IndexedDB) -->
         <div class="recent-scans" id="recentScansWrap" hidden>
           <div class="recent-scans__head">
-            <span class="recent-scans__title">Riwayat pindai lokal</span>
+            <span class="recent-scans__title">Riwayat pindai terakhir Anda</span>
             <button type="button" class="btn-link" id="btnClearHistory">Bersihkan riwayat</button>
           </div>
           <div class="recent-scans__list" id="recentScansList"></div>
         </div>
 
-        <!-- Alur proses nyata 3 langkah -->
-        <div class="process-steps" aria-label="Alur pemrosesan">
+        <!-- Panduan Visual 3 Langkah Apa yang Harus Dilakukan -->
+        <div class="process-steps" aria-label="Cara Menggunakan AksaraScan">
           <div class="process-step">
-            <span class="process-step__num">1</span>
+            <div class="step-preview step-preview--photo" aria-hidden="true">
+              <div class="step-mini-page">
+                <span class="step-mini-line"></span>
+                <span class="step-mini-aksara">ꦠꦸꦏꦸ</span>
+                <span class="step-mini-line"></span>
+              </div>
+              <span class="step-badge-num">1</span>
+            </div>
             <div>
-              <strong>Unggah atau Tempel</strong>
-              <p>Foto dokumen, catatan buku bergaris, pulpen biru, maupun tangkapan layar mode gelap.</p>
+              <strong>Foto Rapi &amp; Upload</strong>
+              <p>Arahkan kamera tegak lurus dengan cahaya cukup. Garis buku tulis &amp; tinta warna tetap bisa dibaca.</p>
             </div>
           </div>
           <div class="process-step">
-            <span class="process-step__num">2</span>
+            <div class="step-preview step-preview--scan" aria-hidden="true">
+              <div class="step-mini-boxes">
+                <span class="mini-box mini-box--base">ta</span>
+                <span class="mini-box mini-box--mod">u</span>
+                <span class="mini-box mini-box--base">ka</span>
+                <span class="mini-box mini-box--mod">u</span>
+              </div>
+              <span class="step-badge-num">2</span>
+            </div>
             <div>
-              <strong>Tajamkan &amp; Deteksi Lokal</strong>
-              <p>Praproses di Web Worker memisahkan tinta warna dan meredam blur sebelum verifikasi Stage-2.</p>
+              <strong>AI Kenali Simbol &amp; Rangkai Kata</strong>
+              <p>Foto dijernihkan dulu di perangkat Anda, lalu AI mendeteksi huruf dasar, pasangan, dan sandhangan.</p>
             </div>
           </div>
           <div class="process-step">
-            <span class="process-step__num">3</span>
+            <div class="step-preview step-preview--fix" aria-hidden="true">
+              <div class="step-mini-formula">
+                <span>[ta+u]</span><em>+</em><span>[ka+u]</span><em>=</em><b>tuku</b>
+              </div>
+              <span class="step-badge-num">3</span>
+            </div>
             <div>
-              <strong>Baca, Inspeksi, &amp; Koreksi</strong>
-              <p>Ketuk aksara mana pun untuk membandingkan kemiripan prototipe tulisan tangan &amp; koreksi 1-klik.</p>
+              <strong>Cek Per Kata &amp; Koreksi Mudah</strong>
+              <p>Lihat rincian pembentuk tiap kata dan cari simbol pengganti secara instan jika ada huruf kurang pas.</p>
             </div>
           </div>
         </div>
@@ -206,7 +249,7 @@
               </label>
               <label class="toggle-chip">
                 <input type="checkbox" id="showBin">
-                <span>Biner</span>
+                <span>Hitam-Putih</span>
               </label>
               <button type="button" class="tool-btn" id="btnRotate90" title="Putar dokumen 90 derajat searah jarum jam">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
@@ -227,7 +270,7 @@
           <!-- Pre-Scan Enhancer & Telemetri -->
           <div class="enhancer-strip" id="enhancerStrip">
             <div class="enhancer-strip__top">
-              <span class="enhancer-strip__title">Praproses Citra</span>
+              <span class="enhancer-strip__title">Penjernih Foto Otomatis</span>
               <span class="telemetry-mono enhancer-telemetry" id="enhTelemetryPill">Menunggu pemindaian…</span>
             </div>
             <div class="enhancer-strip__toggles">
@@ -237,11 +280,11 @@
               </label>
               <label class="toggle-label">
                 <input type="checkbox" id="enhFlattenShadow" checked>
-                <span>Hapus Bayangan Kertas</span>
+                <span>Ratakan Bayangan Kertas</span>
               </label>
               <label class="toggle-label">
                 <input type="checkbox" id="optRemoveLines" checked>
-                <span>Redam Garis Buku</span>
+                <span>Sembunyikan Garis Buku</span>
               </label>
             </div>
             <div class="enhancer-strip__sliders">
@@ -256,46 +299,46 @@
             </div>
           </div>
 
-          <!-- Pengalih Mesin & Opsi Lanjutan -->
+          <!-- Pengalih Mode Pemindai & Opsi Lanjutan -->
           <div class="engine-bar" id="engineBar">
             <div class="engine-bar__label">
-              <span>Mesin Deteksi</span>
-              <span class="telemetry-mono stage__hint">Seret area di gambar untuk memindai sebagian</span>
+              <span>Mode Pembacaan</span>
+              <span class="telemetry-mono stage__hint">Seret kotak di foto untuk memindai sebagian</span>
             </div>
             <div class="engine-switch">
               <button type="button" class="engine-btn" id="btnEngineYolo" data-engine="yolo">
-                <b>YOLOv8-Nano ONNX</b>
-                <span>55 Kelas · Nglegena+Sandhangan+Pasangan</span>
+                <b>Mode Cerdas Lengkap</b>
+                <span>55 Kelas · Aksara, Sandhangan &amp; Pasangan</span>
               </button>
               <button type="button" class="engine-btn active" id="btnEngineSvm" data-engine="svm">
-                <b>Pipeline Klasik SVM</b>
-                <span>20 Nglegena · Silabus PCD</span>
+                <b>Mode Klasik (Dasar)</b>
+                <span>20 Huruf Dasar · Analisis Bentuk</span>
               </button>
             </div>
             <div class="legend-row" id="yoloLegend" hidden>
-              <span><i class="legend-dot" style="background:#d9a443"></i>Nglegena</span>
+              <span><i class="legend-dot" style="background:#d9a443"></i>Huruf Dasar</span>
               <span><i class="legend-dot" style="background:#5c8df6"></i>Pasangan</span>
               <span><i class="legend-dot" style="background:#e88c30"></i>Sandhangan</span>
-              <span><i class="legend-dot" style="background:#3fa97a"></i>Pada</span>
-              <span><i class="legend-dot" style="background:#d1563b"></i>Ragu</span>
+              <span><i class="legend-dot" style="background:#3fa97a"></i>Tanda Baca</span>
+              <span><i class="legend-dot" style="background:#d1563b"></i>Perlu Cek</span>
             </div>
           </div>
 
           <details class="adv-accordion" id="pipelineOptions">
-            <summary>Pengaturan Lanjutan &amp; Ambang Keyakinan</summary>
+            <summary>Pengaturan Lanjutan &amp; Kepekaan Deteksi</summary>
             <div class="adv-accordion__body">
               <div class="adv-checks">
                 <label class="toggle-label">
                   <input type="checkbox" id="optMedian" checked>
-                  <span>Bersihkan Bintik (Median 3×3)</span>
+                  <span>Bersihkan Bintik Foto</span>
                 </label>
                 <label class="toggle-label">
                   <input type="checkbox" id="optMorph" checked>
-                  <span>Sambungkan Goresan (SVM)</span>
+                  <span>Sambungkan Goresan Putus</span>
                 </label>
               </div>
               <div class="conf-slider-row">
-                <label for="optConfRange">Ambang Keyakinan Model: <b class="telemetry-mono" id="optConfVal">0.25</b></label>
+                <label for="optConfRange">Batas Kepekaan Deteksi: <b class="telemetry-mono" id="optConfVal">0.25</b></label>
                 <input type="range" id="optConfRange" min="0.14" max="0.45" step="0.01" value="0.25">
               </div>
             </div>
@@ -377,14 +420,26 @@
             </div>
           </div>
 
-          <!-- Rincian Glif Interaktif (Ketuk untuk membuka Inspektor Referensi Stage-2) -->
-          <details class="adv-accordion" open>
-            <summary><span>Inspeksi Glif &amp; Ejaan Fonetik (<b class="telemetry-mono" id="glyphCountBadge">0</b>)</span></summary>
-            <div class="adv-accordion__body">
+          <!-- Inspeksi 2 Tab: Per Kata (Komposisi) & Per Aksara (Semua Glif) -->
+          <div class="insp-panel" id="inspPanelWrap">
+            <div class="insp-panel__head">
+              <span class="insp-panel__title">Inspeksi &amp; Koreksi Hasil</span>
+              <div class="subnav-pills insp-mode-pills" role="tablist" aria-label="Mode inspeksi">
+                <button type="button" class="subnav-pill insp-mode-pill active" data-inspmode="words" id="btnTabWords">Per Kata (<b class="telemetry-mono" id="wordCountBadge">0</b>)</button>
+                <button type="button" class="subnav-pill insp-mode-pill" data-inspmode="glyphs" id="btnTabGlyphs">Per Aksara (<b class="telemetry-mono" id="glyphCountBadge">0</b>)</button>
+              </div>
+            </div>
+
+            <div class="insp-panel__body" id="tabInspWords">
+              <p class="insp-panel__hint">Lihat kombinasi huruf &amp; sandhangan penyusun tiap kata. Arahkan kursor untuk menyorot di foto, atau klik simbol untuk koreksi.</p>
+              <div class="words-comp-grid" id="wordsCompositionGrid"></div>
+            </div>
+
+            <div class="insp-panel__body" id="tabInspGlyphs" hidden>
               <div class="phonetic-line" id="outLatin">—</div>
               <div class="glyphs-grid" id="glyphsGrid"></div>
             </div>
-          </details>
+          </div>
         </div>
       </div>
     </section>
@@ -411,8 +466,8 @@
       <input type="file" id="batchInput" accept="image/*" multiple hidden>
 
       <div class="dropzone dropzone--compact" id="batchDropzone" tabindex="0">
-        <p class="dropzone__title">Pilih atau jatuhkan banyak gambar ke antrean batch</p>
-        <p class="dropzone__desc">Semua halaman diproses lokal memakai YOLOv8 ONNX, praproses Worker, dan Verifier Stage-2.</p>
+        <p class="dropzone__title">Upload atau jatuhkan banyak gambar ke antrean batch</p>
+        <p class="dropzone__desc">Semua halaman diproses langsung di perangkat Anda dengan penjernih foto, pemindai cerdas 55 kelas, dan penyusun ejaan Jawa.</p>
         <button type="button" class="btn btn--accent btn--pill btn--sm" id="btnBatchBrowse">Pilih Banyak Gambar…</button>
       </div>
 
@@ -455,17 +510,18 @@
 
         <aside class="surface-block lab-sidebar">
           <div class="col-header">
-            <h2 class="section-heading">Histogram &amp; Kalibrasi Otsu</h2>
+            <h2 class="section-heading">Grafik Terang-Gelap (Otsu)</h2>
             <span id="otsuValueDisplay" class="telemetry-mono accent-num">128</span>
           </div>
           <div id="labHistogramBox" class="lab-hist-wrap"></div>
+          <p style="font-size:11.5px;color:var(--text-sub);margin:6px 0 0;">Klik atau seret grafik di atas maupun slider di bawah untuk meninjau pemisahan tinta secara langsung.</p>
           <div class="lab-controls">
             <div class="control-row">
-              <span>Ambang Binerisasi (T*)</span>
+              <span>Batas Gelap–Terang</span>
               <input type="range" id="otsuRange" min="20" max="235" value="128">
             </div>
-            <button type="button" class="btn btn--primary btn--block" id="btnReapplyLab">Terapkan Ulang Binerisasi</button>
-            <button type="button" class="btn btn--block" id="btnResetThreshold">Kembalikan Otsu Otomatis</button>
+            <button type="button" class="btn btn--primary btn--block" id="btnReapplyLab">Terapkan ke Pemindaian</button>
+            <button type="button" class="btn btn--block" id="btnResetThreshold">Kembalikan Batas Otomatis</button>
           </div>
         </aside>
       </div>
@@ -510,56 +566,219 @@
     </section>
 
     <!-- ======================================================================
-         VIEW 4: TENTANG, TIM, BENCHMARK & LISENSI (Mode Read)
+         VIEW 4: TENTANG — INTERAKTIF, PORTRAIT TIM, PREVIEW FONT & SUMBER
          ====================================================================== -->
     <section id="viewAbout" data-view="about" hidden>
-      <article class="about-read">
-        <header class="about-read__head">
-          <h1 class="page-title">Tentang AksaraScan v4.0</h1>
-          <p class="about-read__lead">Pemindai Aksara Jawa berbasis WebAssembly lokal yang memadukan praproses adaptif Worker, detektor objek YOLOv8-Nano ONNX (55 kelas), pemverifikasi Stage-2 berbasis 176 prototipe acuan, penyusun ortografi Unicode (<code>U+A980..U+A9DF</code>), dan model bahasa Jawa 10.589 lema.</p>
+      <div class="about-canvas">
+        <header class="about-hero">
+          <span class="hero-pill">Proyek Pengolahan Citra Digital · Kelompok 4</span>
+          <h1 class="page-title about-hero__title">Mengenal AksaraScan</h1>
+          <p class="about-read__lead">AksaraScan membantu siapa saja membaca foto naskah Aksara Jawa — baik cetakan buku maupun tulisan tangan — menjadi tulisan Jawa digital (Unicode), bacaan Latin, dan artinya langsung di browser tanpa mengirim foto ke server mana pun.</p>
+          <div class="about-hero__actions">
+            <a class="btn btn--accent btn--pill btn--sm" href="https://github.com/RayhanNajib/Aksara_Scan" target="_blank" rel="noopener noreferrer">Buka Repositori GitHub</a>
+            <button type="button" class="btn btn--pill btn--sm" data-nav="scanner">Coba Pindai Foto</button>
+          </div>
         </header>
 
-        <section class="about-section">
-          <h2 class="section-heading">Tim Penyusun &amp; Afiliasi</h2>
-          <div class="team-list">
-            <div class="team-item">
-              <span>Anggota 1</span>
-              <b>Muhammad Rayhan Najib · <code>NIM 240533600012</code></b>
+        <!-- Portrait Pengembang, Dosen Pengampu & Institusi -->
+        <section class="about-block">
+          <div class="about-block__head">
+            <h2 class="section-heading">Pengembang &amp; Pembimbing Akademik</h2>
+            <p class="about-block__sub">Dikembangkan pada mata kuliah Pengolahan Citra Digital (PCD), Universitas Negeri Malang.</p>
+          </div>
+          <div class="people-grid">
+            <article class="person-card">
+              <div class="person-portrait" aria-hidden="true">
+                <svg viewBox="0 0 72 72" width="64" height="64">
+                  <rect width="72" height="72" rx="36" fill="rgba(212,162,76,0.16)" stroke="rgba(212,162,76,0.45)" stroke-width="1.5"/>
+                  <circle cx="36" cy="27" r="11" fill="none" stroke="currentColor" stroke-width="2"/>
+                  <path d="M17 57c3-10 11-15 19-15s16 5 19 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  <text x="54" y="22" font-size="11" font-weight="700" fill="#d4a24c">RN</text>
+                </svg>
+              </div>
+              <div class="person-info">
+                <span class="person-role">Pengembang Utama · Arsitektur Web &amp; Visi</span>
+                <h3>Muhammad Rayhan Najib</h3>
+                <p class="telemetry-mono person-id">NIM 240533600012</p>
+                <p class="person-note">Merancang praproses citra blur, verifikasi referensi tulisan tangan, dan rekonstruksi ejaan Jawa lokal.</p>
+              </div>
+            </article>
+
+            <article class="person-card">
+              <div class="person-portrait" aria-hidden="true">
+                <svg viewBox="0 0 72 72" width="64" height="64">
+                  <rect width="72" height="72" rx="36" fill="rgba(92,141,246,0.15)" stroke="rgba(92,141,246,0.45)" stroke-width="1.5"/>
+                  <circle cx="36" cy="27" r="11" fill="none" stroke="currentColor" stroke-width="2"/>
+                  <path d="M17 57c3-10 11-15 19-15s16 5 19 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  <text x="54" y="22" font-size="11" font-weight="700" fill="#5c8df6">IR</text>
+                </svg>
+              </div>
+              <div class="person-info">
+                <span class="person-role">Pengembang · Pengumpulan Data &amp; Uji Lapangan</span>
+                <h3>M. Ikhsan Ridho A.</h3>
+                <p class="telemetry-mono person-id">NIM 240533609185</p>
+                <p class="person-note">Menyusun korpus uji dunia nyata (buku bergaris, pensil tipis, bayangan kamera) &amp; validasi lapangan.</p>
+              </div>
+            </article>
+
+            <article class="person-card">
+              <div class="person-portrait" aria-hidden="true">
+                <svg viewBox="0 0 72 72" width="64" height="64">
+                  <rect width="72" height="72" rx="36" fill="rgba(126,196,135,0.15)" stroke="rgba(126,196,135,0.45)" stroke-width="1.5"/>
+                  <path d="M22 26l14-7 14 7-14 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M26 30v10c0 4 4.5 7 10 7s10-3 10-7V30" fill="none" stroke="currentColor" stroke-width="2"/>
+                  <line x1="50" y1="26" x2="50" y2="39" stroke="currentColor" stroke-width="2"/>
+                </svg>
+              </div>
+              <div class="person-info">
+                <span class="person-role">Dosen Pengampu Mata Kuliah</span>
+                <h3>Mahfud Jiono, S.Pd., M.Eng.</h3>
+                <p class="telemetry-mono person-id">Pengolahan Citra Digital (PTIN236021)</p>
+                <p class="person-note">Pembimbing teori segmentasi, morfologi citra, thresholding Otsu, dan evaluasi objektif berbasis CER.</p>
+              </div>
+            </article>
+
+            <article class="person-card">
+              <div class="person-portrait" aria-hidden="true">
+                <svg viewBox="0 0 72 72" width="64" height="64">
+                  <rect width="72" height="72" rx="36" fill="rgba(232,140,48,0.15)" stroke="rgba(232,140,48,0.45)" stroke-width="1.5"/>
+                  <polygon points="36,16 54,26 18,26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                  <line x1="23" y1="26" x2="23" y2="48" stroke="currentColor" stroke-width="2"/>
+                  <line x1="36" y1="26" x2="36" y2="48" stroke="currentColor" stroke-width="2"/>
+                  <line x1="49" y1="26" x2="49" y2="48" stroke="currentColor" stroke-width="2"/>
+                  <line x1="17" y1="50" x2="55" y2="50" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="person-info">
+                <span class="person-role">Institusi Akademik</span>
+                <h3>Universitas Negeri Malang</h3>
+                <p class="telemetry-mono person-id">S1 Pendidikan Teknik Informatika</p>
+                <p class="person-note">Departemen Teknik Elektro dan Informatika, Fakultas Teknik — Kelompok 4.</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Preview Interaktif Font & Rangkai Aksara Jawa -->
+        <section class="about-block">
+          <div class="about-block__head">
+            <h2 class="section-heading">Preview Interaktif Font &amp; Cara Baca Aksara Jawa</h2>
+            <p class="about-block__sub">Aksara Jawa bersifat silabik (tiap huruf dasar membawa bunyi <i>-a</i>). Pilih contoh di bawah untuk melihat rendering font <code>Noto Sans Javanese</code> dan komponen pembentuknya.</p>
+          </div>
+
+          <div class="about-font-showcase">
+            <div class="about-font-controls">
+              <div class="about-font-presets">
+                <button type="button" class="subnav-pill about-font-preset active" data-preset="sinau">Sinau Aksara Jawa</button>
+                <button type="button" class="subnav-pill about-font-preset" data-preset="wedang">Wédang Bubuk</button>
+                <button type="button" class="subnav-pill about-font-preset" data-preset="becik">Becik Ketitik</button>
+                <button type="button" class="subnav-pill about-font-preset" data-preset="pangkur">Tembang Pangkur</button>
+              </div>
+              <label class="about-font-slider">
+                <span>Ukuran: <b class="telemetry-mono" id="aboutFontSizeVal">42 px</b></span>
+                <input type="range" id="aboutFontSizeRange" min="26" max="68" value="42">
+              </label>
             </div>
-            <div class="team-item">
-              <span>Anggota 2</span>
-              <b>M. Ikhsan Ridho A. · <code>NIM 240533609185</code></b>
-            </div>
-            <div class="team-item">
-              <span>Dosen Pengampu</span>
-              <b>Mahfud Jiono, S.Pd., M.Eng.</b>
-            </div>
-            <div class="team-item">
-              <span>Institusi</span>
-              <b>Universitas Negeri Malang (Kelompok 4 · PCD)</b>
+
+            <div class="about-font-stage">
+              <div class="about-font-aksara" id="aboutFontPreviewAksara">ꦱꦶꦤꦲꦸ ꦲꦏ꧀ꦱꦫ ꦗꦮ</div>
+              <div class="about-font-lat" id="aboutFontPreviewLat">Sinau Aksara Jawa</div>
+              <div class="about-font-parts telemetry-mono" id="aboutFontPreviewParts">[sa+wulu ꦱꦶ] + [na ꦤ] + [ha+suku ꦲꦸ] · [ha ꦲ] + [ka+p_sa ꦏ꧀ꦱ] + [ra ꦫ] · [ja ꦗ] + [wa ꦮ]</div>
             </div>
           </div>
         </section>
 
-        <section class="about-section">
-          <h2 class="section-heading">Ringkasan Arsitektur &amp; Hasil Evaluasi Jujur</h2>
-          <ul class="tech-notes">
-            <li><b>100% Lokal &amp; Offline-First:</b> Tidak ada foto atau teks yang dikirim ke server eksternal selama pemindaian (<code class="telemetry-mono">0</code> permintaan jaringan inferensi; terjemahan daring baku mati).</li>
-            <li><b>Verifikasi Prototipe Stage-2 (<code class="telemetry-mono">aksara_embed.onnx</code>, 0.80 MB):</b> Mencapai akurasi validasi tulisan tangan nyata <code class="telemetry-mono">90.51%</code> dan <code class="telemetry-mono">non_aksara_f1 = 92.62%</code>; di peramban menurunkan <i>false positive</i> pada 29 halaman distraktor Latin/garis tembok dari <code class="telemetry-mono">7.69</code> ke <code class="telemetry-mono">1.52</code> kotak/gambar (<code class="telemetry-mono">-80.2%</code>).</li>
-            <li><b>Benchmark Peramban End-to-End (<code class="telemetry-mono">v3.1</code> vs <code class="telemetry-mono">v4.0</code>):</b> Pada <code class="telemetry-mono">eval/heldout_real/</code> (<code class="telemetry-mono">n=42</code> foto nyata terkunci), CER turun dari <code class="telemetry-mono">34.31%</code> menjadi <code class="telemetry-mono">28.68%</code> dan Grapheme F1 naik <code class="telemetry-mono">59.64% → 63.52%</code> (latensi p50 <code class="telemetry-mono">957 ms</code>); pada set diagnostik <i>failures</i> (<code class="telemetry-mono">n=8</code>), CER turun drastis <code class="telemetry-mono">32.78% → 2.01%</code> (<code class="telemetry-mono">diag_01</code> <code class="telemetry-mono">0%</code>, <code class="telemetry-mono">diag_08</code> <code class="telemetry-mono">5%</code>); serta set penjaga <code class="telemetry-mono">synth_v2_val</code> ikut membaik <code class="telemetry-mono">21.42% → 20.67%</code> CER.</li>
-            <li><b>Batasan Saat Ini:</b> Detektor Stage-1 masih memakai bobot warisan <code class="telemetry-mono">aksara_yolo.onnx</code> (YOLOv8n v3.1 @ 416 px) hingga bobot <code class="telemetry-mono">AksaraYOLOX-P2</code> (Apache-2.0) selesai dilatih di GPU via <code class="telemetry-mono">training/AksaraScan_v4_GPU_MultiPlatform.ipynb</code> dan dipasang memakai <code class="telemetry-mono">tools/install_yolox_release.py</code>; pada 416 px, sandhangan mikro rapat di manuskrip kuno masih berisiko hilang, sementara Aksara Murda, Swara mandiri, Pa Cerek (<span class="aksara-inline">ꦉ</span>), Nga Lelet (<span class="aksara-inline">ꦊ</span>), Cecak Telu (<span class="aksara-inline">꦳</span>), dan Angka Jawa (<span class="aksara-inline">꧐–꧙</span>) ditunda hingga tersedia anotasi nyata multi-penulis yang cukup.</li>
-          </ul>
+        <!-- Penjelasan Materi Sederhana (4 Tahap) -->
+        <section class="about-block">
+          <div class="about-block__head">
+            <h2 class="section-heading">Bagaimana Cara Kerja Sistem Kami?</h2>
+            <p class="about-block__sub">Ringkasan materi pengolahan citra dan kecerdasan buatan yang berjalan di balik layar web ini.</p>
+          </div>
+          <div class="theory-grid">
+            <div class="theory-card">
+              <span class="theory-num">01</span>
+              <h3>Penjernih Foto Cerdas</h3>
+              <p>Foto dari HP sering agak goyang, berbayang, atau ditulis di buku tulis bergaris. Sistem memperkirakan tingkat blur lalu menajamkan tepi huruf, meratakan bayangan kertas, serta menyamarkan garis buku horizontal tanpa memutus goresan tipis.</p>
+            </div>
+            <div class="theory-card">
+              <span class="theory-num">02</span>
+              <h3>Pengenal 55 Simbol</h3>
+              <p>Alih-alih menebak kata sekaligus, model mendeteksi setiap komponen kecil: 20 huruf dasar (<i>Nglegena</i>), 20 konsonan mati sambung (<i>Pasangan</i>), 12 tanda bunyi &amp; sisipan (<i>Sandhangan</i>), serta 3 tanda baca (<i>Pada</i>).</p>
+            </div>
+            <div class="theory-card">
+              <span class="theory-num">03</span>
+              <h3>Pencocok Referensi</h3>
+              <p>Setiap potongan simbol dicocokkan terhadap 176 prototipe acuan tulisan tangan &amp; cetakan untuk menyaring huruf Latin, coretan tembok, atau tombol gelap agar tidak salah dianggap sebagai Aksara Jawa.</p>
+            </div>
+            <div class="theory-card">
+              <span class="theory-num">04</span>
+              <h3>Penyusun Tata Tulis Jawa</h3>
+              <p>Simbol disusun kiri-ke-kanan sesuai Pedoman Tata Tulis Aksara Jawa (KAJ I &amp; Tiga Gubernur), memecah kalimat sambung tanpa spasi lewat leksikon Jawa, dan tetap memperlihatkan asal-usul tiap kata agar mudah dikoreksi.</p>
+            </div>
+          </div>
         </section>
 
-        <section class="about-section">
-          <h2 class="section-heading">Atribusi Dataset, Font, &amp; Lisensi Terbuka</h2>
-          <ul class="tech-notes">
-            <li><b>Dataset Latih &amp; Evaluasi:</b> <code>HANACARAKA</code> (<code>vzrenggamani</code>, <b>CC0-1.0</b>), <i>Indonesian Local Script Characters</i> (Aditya Firman Ihsan, Mendeley Data <code>doi:10.17632/vfj32bpjsf.1</code>, <b>CC BY 4.0</b> — atribusi wajib), <code>setilanaji/aksara-jawa-ocr</code> (<b>Apache-2.0</b>), <code>NusaAksara</code> ACL 2025 (<b>CC BY-SA 4.0</b>, khusus set evaluasi bersekat), serta rujukan kode <code>hermansh-id/Aksara-Jawa-OCR</code> (<b>MIT</b>).</li>
-            <li><b>Font Aksara &amp; UI Lokal (<i>Self-Hosted</i>):</b> <code>Noto Sans Javanese</code> (Regular/Bold), <code>Plus Jakarta Sans</code>, dan <code>Newsreader</code> dibundel langsung berlisensi <b>SIL Open Font License 1.1</b>; koleksi 12 font Aksara Jawa sintetis berlisensi <b>SIL OFL 1.1</b> dan <b>Apache-2.0</b>.</li>
-            <li><b>Runtime Inferensi:</b> ONNX Runtime Web <code>1.20.1</code> (<b>MIT</b>) berjalan lokal melalui WebAssembly tanpa ketergantungan CDN saat muat maupun pemindaian.</li>
-          </ul>
+        <!-- Evaluasi Terukur & Keterbatasan Jujur -->
+        <section class="about-block">
+          <div class="about-block__head">
+            <h2 class="section-heading">Ringkasan Uji &amp; Keterbatasan Saat Ini</h2>
+            <p class="about-block__sub">Pengukuran dilakukan langsung di peramban pada koleksi foto dunia nyata yang dikunci dari data latih.</p>
+          </div>
+          <div class="metrics-strip">
+            <div class="metric-box">
+              <b class="telemetry-mono">28.68%</b>
+              <span>Kesalahan Karakter (CER) turun dari 34.31% pada 42 foto nyata</span>
+            </div>
+            <div class="metric-box">
+              <b class="telemetry-mono">-80.2%</b>
+              <span>Penurunan salah deteksi teks Latin &amp; garis non-aksara</span>
+            </div>
+            <div class="metric-box">
+              <b class="telemetry-mono">92.69%</b>
+              <span>Skor mAP50 deteksi 55 kelas di atas split validasi</span>
+            </div>
+            <div class="metric-box">
+              <b class="telemetry-mono">0</b>
+              <span>Data foto dikirim keluar perangkat saat pemindaian</span>
+            </div>
+          </div>
+          <p class="about-limitation-note"><b>Keterbatasan saat ini:</b> Detektor awal memproses petak 416 px sehingga tanda baca sangat kecil (&lt; 12 px) pada manuskrip padat masih berisiko terlewat; aksara khusus seperti <i>Murda</i>, <i>Swara mandiri</i>, <i>Pa Cerek</i> (<span class="aksara-inline">ꦉ</span>), <i>Nga Lelet</i> (<span class="aksara-inline">ꦊ</span>), <i>Cecak Telu</i> (<span class="aksara-inline">꦳</span>), dan <i>Angka Jawa</i> (<span class="aksara-inline">꧐–꧙</span>) belum tercakup penuh dan menjadi pengembangan lanjutan.</p>
         </section>
-      </article>
+
+        <!-- Sumber Referensi & Lisensi dengan Link Klik-able -->
+        <section class="about-block">
+          <div class="about-block__head">
+            <h2 class="section-heading">Sumber Pedoman, Dataset, &amp; Lisensi Terbuka</h2>
+            <p class="about-block__sub">Klik tautan pada masing-masing kartu bila ingin mempelajari dokumen sumber atau lisensi aslinya.</p>
+          </div>
+          <div class="sources-grid">
+            <a class="source-card" href="https://storage.jogjabelajar.org/assets/content/nugroho-saputra-167627-0708.pdf" target="_blank" rel="noopener noreferrer">
+              <div class="source-card__top"><b>Tata Tulis Aksara Jawa (KAJ I 2021)</b><span>PDF Resmi ↗</span></div>
+              <p>Keputusan Kongres Aksara Jawa I Yogyakarta (Dinas Kebudayaan DIY) terkait transliterasi JGST &amp; PUJL.</p>
+            </a>
+            <a class="source-card" href="https://www.unicode.org/charts/PDF/UA980.pdf" target="_blank" rel="noopener noreferrer">
+              <div class="source-card__top"><b>Standar Unicode Jawa (U+A980–U+A9DF)</b><span>Unicode Consortium ↗</span></div>
+              <p>Peta kode resmi pengkodean aksara pokok, sandhangan, pangkon, dan tetenger digital.</p>
+            </a>
+            <a class="source-card" href="https://data.mendeley.com/datasets/vfj32bpjsf/1" target="_blank" rel="noopener noreferrer">
+              <div class="source-card__top"><b>Indonesian Local Script Characters</b><span>CC BY 4.0 · Mendeley ↗</span></div>
+              <p>Karya Aditya Firman Ihsan — sumber acuan citra karakter tulisan tangan Aksara Jawa.</p>
+            </a>
+            <a class="source-card" href="https://github.com/setilanaji/aksara-jawa-ocr" target="_blank" rel="noopener noreferrer">
+              <div class="source-card__top"><b>setilanaji/aksara-jawa-ocr &amp; NusaAksara</b><span>Apache-2.0 / CC BY-SA 4.0 ↗</span></div>
+              <p>Korpus latih-evaluasi terbuka, termasuk dataset <code>HANACARAKA</code> (CC0-1.0) &amp; rujukan penelitian terkait.</p>
+            </a>
+            <a class="source-card" href="https://fonts.google.com/noto/specimen/Noto+Sans+Javanese" target="_blank" rel="noopener noreferrer">
+              <div class="source-card__top"><b>Font Noto Sans Javanese, Jakarta &amp; Newsreader</b><span>SIL Open Font License 1.1 ↗</span></div>
+              <p>Seluruh file font disimpan langsung (<i>self-hosted</i>) agar tampil konsisten meski tanpa koneksi internet.</p>
+            </a>
+            <a class="source-card" href="https://onnxruntime.ai/" target="_blank" rel="noopener noreferrer">
+              <div class="source-card__top"><b>ONNX Runtime Web (WebAssembly)</b><span>Lisensi MIT ↗</span></div>
+              <p>Mesin eksekusi AI lokal v1.20.1 langsung di browser pengguna tanpa ketergantungan backend.</p>
+            </a>
+          </div>
+        </section>
+      </div>
     </section>
   </main>
 
@@ -591,10 +810,20 @@
       <div class="inspector-divider"></div>
 
       <div class="inspector-manual-head">
-        <span>Pilih kelas lain (55 kelas)</span>
+        <div>
+          <span>Pilih simbol pengganti (55 karakter)</span>
+          <div class="insp-cat-pills" role="group" aria-label="Filter jenis simbol">
+            <button type="button" class="subnav-pill insp-cat-pill active" data-iccat="all">Semua</button>
+            <button type="button" class="subnav-pill insp-cat-pill" data-iccat="nglegena">Dasar</button>
+            <button type="button" class="subnav-pill insp-cat-pill" data-iccat="pasangan">Pasangan</button>
+            <button type="button" class="subnav-pill insp-cat-pill" data-iccat="sandhangan">Sandhangan</button>
+            <button type="button" class="subnav-pill insp-cat-pill" data-iccat="pada">Tanda</button>
+          </div>
+        </div>
         <div class="inspector-manual-tools">
-          <input type="search" id="inspClassFilter" class="search-input search-input--sm" placeholder="Saring kelas…">
-          <button type="button" class="btn btn--sm" id="btnViewCorrHistory">Riwayat Koreksi</button>
+          <input type="search" id="inspClassFilter" class="search-input search-input--sm" placeholder="Cari nama atau bunyi (mis. wulu, i, suku, mati)…">
+          <button type="button" class="btn btn--sm btn--danger-soft" id="btnDeleteGlyph" title="Hapus kotak jika bukan aksara Jawa">Buang Kotak</button>
+          <button type="button" class="btn btn--sm" id="btnViewCorrHistory">Riwayat</button>
         </div>
       </div>
       <div class="correction-grid" id="correctionGrid"></div>

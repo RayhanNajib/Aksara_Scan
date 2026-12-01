@@ -54,8 +54,17 @@ const labStages = {
   median: null,
   morphology: null,
   projection: null,
-  histogram: null
+  histogram: null,
+  histRaw: null,
+  previewGray: null,
+  previewW: 0,
+  previewH: 0,
 };
+let isPipelineRunning = false;
+let pendingPipelineRoi = undefined;
+let enhanceDebounceTimer = null;
+let highlightedDetIdx = -1;
+let labPreviewRafId = 0;
 
 // Elemen DOM
 const $ = s => document.querySelector(s);
@@ -244,7 +253,10 @@ async function initApp() {
       autoDeskew: deskew,
       contrast: ctVal,
     };
-    if (rerun && sourceImage && activeEngine === 'yolo') executePipeline();
+    if (rerun && sourceImage && activeEngine === 'yolo') {
+      clearTimeout(enhanceDebounceTimer);
+      enhanceDebounceTimer = setTimeout(() => executePipeline(), 180);
+    }
   };
 
   ['#enhAutoSharpen', '#enhFlattenShadow', '#optRemoveLines', '#btnAutoDeskew'].forEach(sel => {
@@ -597,17 +609,26 @@ async function initYoloEngine() {
   const statusEl = $('#engineStatus');
   const btnYolo = $('#btnEngineYolo');
   if (typeof ort === 'undefined') {
-    if (statusEl) statusEl.textContent = 'Offline · Mode SVM Aktif';
+    if (statusEl) {
+      statusEl.textContent = 'Mode Klasik Siap · 20 Aksara';
+      statusEl.dataset.stage2Ready = '0';
+    }
     if (btnYolo) btnYolo.disabled = true;
     return;
   }
   if (!location.protocol.startsWith('http')) {
-    if (statusEl) statusEl.textContent = 'file:// · Jalankan HTTP untuk YOLOv8';
+    if (statusEl) {
+      statusEl.textContent = 'Mode Dasar Lokal · Jalankan HTTP';
+      statusEl.dataset.stage2Ready = '0';
+    }
     if (btnYolo) btnYolo.disabled = true;
     return;
   }
   try {
-    if (statusEl) statusEl.textContent = 'Memuat YOLOv8 ONNX…';
+    if (statusEl) {
+      statusEl.textContent = 'Menyiapkan AI Pemindai…';
+      statusEl.dataset.stage2Ready = '0';
+    }
     const metaRes = await fetch('./yolo_meta.json');
     if (!metaRes.ok) throw new Error('yolo_meta.json belum tersedia');
     yoloMeta = await metaRes.json();
@@ -620,8 +641,9 @@ async function initYoloEngine() {
       executionProviders: ['wasm']
     });
 
-    // Muat Stage-2 Metric Verifier + Bank Prototipe (fallback aman bila gagal)
-    let stage2Note = '';
+    // Muat Pencocok Referensi Stage-2 (fallback aman bila gagal)
+    let stage2Ok = false;
+    let stage2Protos = 0;
     if (window.AksaraStage2) {
       const s2Res = await window.AksaraStage2.init({
         onnxPath: './aksara_embed.onnx',
@@ -629,35 +651,45 @@ async function initYoloEngine() {
         calibrationPath: './stage2_calibration.json',
       });
       if (s2Res.ok) {
-        stage2Note = ` + Stage-2 (${s2Res.totalPrototypes} prototipe)`;
+        stage2Ok = true;
+        stage2Protos = s2Res.totalPrototypes || 176;
       } else {
-        stage2Note = ' · Stage-1 Fallback (Stage-2 tidak tersedia)';
         if (typeof console !== 'undefined') {
-          console.warn('Stage-2 tidak aktif, memakai detektor saja:', s2Res.fallbackReason);
+          console.warn('Pencocok referensi tidak aktif, memakai mode dasar 1-tahap:', s2Res.fallbackReason);
         }
       }
     }
 
-    const m50 = yoloMeta.metrics && yoloMeta.metrics.map50 ? `${yoloMeta.metrics.map50}% mAP50` : '55 Kelas';
-    if (statusEl) statusEl.textContent = `YOLOv8 Siap · ${m50}${stage2Note}`;
+    const m50 = yoloMeta.metrics && yoloMeta.metrics.map50 ? `${yoloMeta.metrics.map50}% akurasi deteksi` : '55 Kelas';
+    if (statusEl) {
+      statusEl.dataset.stage2Ready = stage2Ok ? '1' : '0';
+      statusEl.textContent = stage2Ok
+        ? 'AI Siap · 55 Karakter Aktif'
+        : 'AI Siap · Mode Dasar (Tanpa Pencocok Referensi)';
+      statusEl.title = stage2Ok
+        ? `Detektor 55 kelas (${m50}) + Pencocok Referensi (${stage2Protos} sampel)`
+        : `Detektor 55 kelas (${m50}) — Mode fallback 1-tahap`;
+    }
     if (btnYolo) btnYolo.disabled = false;
     setActiveEngine('yolo', false);
     setupCorrectionModal();
     if (sourceImage && !btnRun.disabled) executePipeline();
   } catch (err) {
-    console.warn('YOLOv8 ONNX fallback ke SVM:', err);
-    if (statusEl) statusEl.textContent = 'SVM Aktif (ONNX opsional)';
+    console.warn('Pemindai Cerdas fallback ke Mode Klasik:', err);
+    if (statusEl) {
+      statusEl.textContent = 'Mode Klasik Aktif (20 Aksara)';
+      statusEl.dataset.stage2Ready = '0';
+    }
     if (btnYolo) btnYolo.disabled = true;
   }
 }
 
 function updateModelBadge() {
   if (activeEngine === 'yolo' && yoloMeta) {
-    const m50 = yoloMeta.metrics && yoloMeta.metrics.map50 ? `${yoloMeta.metrics.map50}% mAP50` : '55 Kelas';
-    modelBadge.textContent = `YOLOv8 · ${m50}`;
+    modelBadge.textContent = 'Pemindai Cerdas · 55 Karakter';
     modelBadge.style.color = 'var(--accent-text)';
   } else if (model) {
-    modelBadge.textContent = `SVM Siap · ${model.accuracy}% Uji`;
+    modelBadge.textContent = `Mode Klasik · 20 Aksara (${model.accuracy}%)`;
     modelBadge.style.color = 'var(--lontar)';
   }
 }
@@ -1213,6 +1245,11 @@ async function executeYoloPipeline(CW, CH, rx, ry, w, h, sel, morphBin, yoloInpu
 
 function executePipeline(roi) {
   if (!sourceImage || (!model && !yoloSession)) return;
+  if (isPipelineRunning) {
+    pendingPipelineRoi = roi === undefined ? null : roi;
+    return;
+  }
+  isPipelineRunning = true;
   btnRun.disabled = true;
   showScanFx(roi ? 'Memindai area pilihan…' : 'Menganalisis…');
 
@@ -1303,8 +1340,25 @@ function executePipeline(roi) {
         morphOn,
         lineRemovalOn,
       });
+      // Simpan buffer grayscale kecil (maks 640px) untuk preview real-time Lab Citra tanpa lag/crash
+      const maxLabW = 640;
+      const labScale = Math.min(1, maxLabW / Math.max(1, w));
+      const pw = Math.max(1, Math.round(w * labScale));
+      const ph = Math.max(1, Math.round(h * labScale));
+      const pGray = new Uint8Array(pw * ph);
+      for (let py = 0; py < ph; py++) {
+        const sy = Math.min(h - 1, Math.floor(py / labScale));
+        for (let px = 0; px < pw; px++) {
+          const sx = Math.min(w - 1, Math.floor(px / labScale));
+          pGray[py * pw + px] = gray[sy * w + sx];
+        }
+      }
+      labStages.previewGray = pGray;
+      labStages.previewW = pw;
+      labStages.previewH = ph;
+      labStages.histRaw = hist;
       cacheLabStage('otsu', binary, w, h, 'bin');
-      cacheHistogram(hist, threshold);
+      cacheHistogram(hist, manualThreshold ?? threshold);
       cacheLabStage('median', filtered, w, h, 'bin');
       cacheLabStage('morphology', morph, w, h, 'bin');
       labStages.binary = roiFullBin(morph, CW, CH, rx, ry, w, h);
@@ -1379,8 +1433,14 @@ function executePipeline(roi) {
       progressBox.hidden = true;
       hideScanFx();
     } finally {
+      isPipelineRunning = false;
       btnRun.disabled = false;
       updateModelBadge();
+      if (pendingPipelineRoi !== undefined) {
+        const nextRoi = pendingPipelineRoi;
+        pendingPipelineRoi = undefined;
+        setTimeout(() => executePipeline(nextRoi === null ? undefined : nextRoi), 25);
+      }
     }
   }, 40);
 }
@@ -2094,8 +2154,18 @@ function redrawMainCanvas() {
         tagBg = '#1e5e41';
       }
 
+      const isHighlighted = (det.index === highlightedDetIdx);
+      if (isHighlighted) {
+        strokeCol = '#ffd166';
+        tagBg = '#804f07';
+      }
       mainCtx.strokeStyle = strokeCol;
+      mainCtx.lineWidth = isHighlighted ? Math.max(3, w / 320) : Math.max(1.5, w / 600);
       mainCtx.strokeRect(x0, y0, bw, bh);
+      if (isHighlighted) {
+        mainCtx.fillStyle = 'rgba(255, 209, 102, 0.22)';
+        mainCtx.fillRect(x0, y0, bw, bh);
+      }
 
       // Label mini pas lebar teks di atas kotak
       const tw = Math.ceil(mainCtx.measureText(det.label).width) + 8;
@@ -2184,10 +2254,24 @@ function renderOutputs() {
   const s2El = $('#stage2Summary');
   if (s2El) {
     if (s2St && s2St.active) {
-      s2El.textContent = `Stage-2: ${s2St.verified || 0} diperiksa · ${s2St.rejectedNonAksara || 0} non-aksara ditolak`;
+      s2El.textContent = `${s2St.verified || 0} karakter dicocokkan · ${s2St.rejectedNonAksara || 0} gangguan disaring`;
     } else {
-      s2El.textContent = activeEngine === 'yolo' ? 'Mode Detektor Tahap-1' : 'Pipeline Klasik SVM';
+      s2El.textContent = activeEngine === 'yolo' ? 'Mode Detektor Dasar (1-Tahap)' : 'Mode Klasik (20 Huruf Dasar)';
     }
+  }
+
+  // Perbarui Tab Inspeksi Per Kata (Komposisi Kluster & Rekomendasi Koreksi)
+  if (window.AksaraV4 && window.AksaraV4.renderWordInspector) {
+    window.AksaraV4.renderWordInspector(
+      activeEngine === 'yolo' ? yoloReconstructed : null,
+      currentDetections
+    );
+  }
+  if ($('#wordCountBadge')) {
+    const wc = (yoloReconstructed && Array.isArray(yoloReconstructed.wordCompositions))
+      ? yoloReconstructed.wordCompositions.length
+      : 0;
+    $('#wordCountBadge').textContent = String(wc);
   }
 
   // Grid Karakter Glif
@@ -2228,6 +2312,14 @@ function renderOutputs() {
 
     card.append(c, unicodeSpan, labelSpan, confSpan);
     card.addEventListener('click', () => openCorrectionModal(idx));
+    card.addEventListener('mouseenter', () => {
+      highlightedDetIdx = det.index;
+      redrawMainCanvas();
+    });
+    card.addEventListener('mouseleave', () => {
+      highlightedDetIdx = -1;
+      redrawMainCanvas();
+    });
     grid.append(card);
   });
 
@@ -2245,7 +2337,23 @@ function renderOutputs() {
   }));
 }
 
-// Modal Koreksi Manual (20 Nglegena di mode SVM; 52 Kelas di mode YOLOv8)
+const CLASS_SEARCH_HINTS = {
+  ha: 'a vokal dasar', wulu: 'vokal i titik atas', suku: 'vokal u kaki bawah',
+  pepet: 'vokal e lemah atas', taling: 'vokal e é è depan kiri', tarung: 'vokal o taling-tarung kanan',
+  layar: 'akhiran r atas', cecak: 'akhiran ng atas', wignyan: 'akhiran h kanan',
+  pangkon: 'mati konsonan penutup paten', cakra: 'sisipan r gugus bawah',
+  keret: 'sisipan re gugus bawah', pengkal: 'sisipan y ya',
+  pada_adeg: 'tanda baca awal kalimat', pada_lingsa: 'tanda baca koma', pada_lungsi: 'tanda baca titik',
+};
+
+const CLASS_ROLE_SHORT = {
+  wulu: 'Vokal i', suku: 'Vokal u', pepet: 'Vokal ê', taling: 'Vokal é/è', tarung: 'Pendamping o',
+  layar: 'Akhiran -r', cecak: 'Akhiran -ng', wignyan: 'Akhiran -h', pangkon: 'Matikan huruf',
+  cakra: 'Sisip -r-', keret: 'Sisip -rê-', pengkal: 'Sisip -y-',
+  pada_adeg: 'Awal kalimat', pada_lingsa: 'Koma (,)', pada_lungsi: 'Titik (.)',
+};
+
+// Modal Koreksi Manual (20 Nglegena di mode Klasik; 55 Kelas di mode Lengkap)
 let modalListenersBound = false;
 function setupCorrectionModal() {
   const modal = $('#correctionModal');
@@ -2271,10 +2379,16 @@ function setupCorrectionModal() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'correction-btn';
-    btn.dataset.label = a.latin.toLowerCase();
+    const lowLbl = a.latin.toLowerCase();
+    const roleHint = CLASS_ROLE_SHORT[lowLbl] || (a.category === 'pasangan' ? `Pasangan ${lowLbl.slice(2)}` : 'Huruf dasar');
+    const extraKw = CLASS_SEARCH_HINTS[lowLbl] || (a.category === 'pasangan' ? `pasangan ${lowLbl.slice(2)} mati` : a.category);
+    btn.dataset.label = lowLbl;
+    btn.dataset.category = a.category;
+    btn.dataset.search = `${lowLbl} ${a.unicode} ${roleHint.toLowerCase()} ${extraKw}`;
     if (a.category === 'pasangan') btn.style.borderColor = 'rgba(92,141,246,0.45)';
     else if (a.category === 'sandhangan') btn.style.borderColor = 'rgba(232,140,48,0.45)';
-    btn.innerHTML = `<span class="aksara-glyph">${a.unicode}</span><span class="aksara-name">${a.latin}</span>`;
+    else if (a.category === 'pada') btn.style.borderColor = 'rgba(63,169,122,0.45)';
+    btn.innerHTML = `<span class="aksara-glyph">${a.unicode}</span><span class="aksara-name">${a.latin}</span><span class="aksara-role">${roleHint}</span>`;
     btn.addEventListener('click', () => {
       if (selectedGlyphIndex >= 0 && selectedGlyphIndex < currentDetections.length) {
         const prev = currentDetections[selectedGlyphIndex].label;
@@ -2298,6 +2412,14 @@ function setupCorrectionModal() {
   if (!modalListenersBound) {
     $('#closeModal').addEventListener('click', closeCorrectionModal);
     modal.addEventListener('click', e => { if (e.target === modal) closeCorrectionModal(); });
+    if ($('#btnDeleteGlyph')) {
+      $('#btnDeleteGlyph').addEventListener('click', () => {
+        if (selectedGlyphIndex >= 0 && selectedGlyphIndex < currentDetections.length) {
+          window.AksaraApp.deleteDetectionAt(selectedGlyphIndex);
+        }
+        closeCorrectionModal();
+      });
+    }
     modalListenersBound = true;
   }
 }
@@ -2406,51 +2528,127 @@ function cacheLabStage(key, arrayData, w, h, type) {
 }
 
 function cacheHistogram(hist, threshold) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 100;
+  let c = labStages.histogram;
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 104;
+    c.title = 'Klik atau geser di grafik untuk menggeser batas gelap-terang';
+    c.style.cursor = 'ew-resize';
+    let draggingHist = false;
+    const applyPointerThresh = (ev) => {
+      const rect = c.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      const tVal = Math.max(20, Math.min(235, Math.round(ratio * 255)));
+      if ($('#otsuRange')) $('#otsuRange').value = tVal;
+      manualThreshold = tVal;
+      if ($('#otsuValueDisplay')) $('#otsuValueDisplay').textContent = `${tVal} (geser cepat)`;
+      scheduleLiveLabThresholdPreview(tVal);
+    };
+    c.addEventListener('pointerdown', (ev) => {
+      draggingHist = true;
+      c.setPointerCapture?.(ev.pointerId);
+      applyPointerThresh(ev);
+    });
+    c.addEventListener('pointermove', (ev) => {
+      if (draggingHist) applyPointerThresh(ev);
+    });
+    const endDrag = () => { draggingHist = false; };
+    c.addEventListener('pointerup', endDrag);
+    c.addEventListener('pointercancel', endDrag);
+    labStages.histogram = c;
+  }
+
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#121826';
-  ctx.fillRect(0, 0, 256, 100);
+  ctx.fillRect(0, 0, 256, 104);
 
   let maxVal = 1;
   for (let i = 0; i < 256; i++) if (hist[i] > maxVal) maxVal = hist[i];
 
-  ctx.strokeStyle = '#c8963e';
+  // Isi area di bawah kurva agar enak dibaca
+  ctx.fillStyle = 'rgba(200, 150, 62, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, 100);
+  for (let x = 0; x < 256; x++) {
+    const y = 100 - (hist[x] / maxVal) * 88;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(255, 100);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#d4a24c';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   for (let x = 0; x < 256; x++) {
-    const y = 100 - (hist[x] / maxVal) * 90;
+    const y = 100 - (hist[x] / maxVal) * 88;
     if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
   ctx.stroke();
 
-  // Garis Ambang Threshold
-  ctx.strokeStyle = '#d1563b';
+  // Garis Ambang Threshold + penanda pegangan
+  ctx.strokeStyle = '#f4927e';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(threshold, 0);
-  ctx.lineTo(threshold, 100);
+  ctx.lineTo(threshold, 104);
   ctx.stroke();
 
-  labStages.histogram = c;
+  ctx.fillStyle = '#f4927e';
+  ctx.fillRect(Math.max(0, threshold - 3), 2, 6, 8);
+}
+
+function scheduleLiveLabThresholdPreview(tVal) {
+  if (labPreviewRafId) cancelAnimationFrame(labPreviewRafId);
+  labPreviewRafId = requestAnimationFrame(() => {
+    labPreviewRafId = 0;
+    if (labStages.histRaw) cacheHistogram(labStages.histRaw, tVal);
+    if (!labStages.previewGray || !labStages.previewW || !labStages.previewH) return;
+    const pw = labStages.previewW, ph = labStages.previewH;
+    const pGray = labStages.previewGray;
+    let c = labStages.otsuLivePreview;
+    if (!c || c.width !== pw || c.height !== ph) {
+      c = document.createElement('canvas');
+      c.width = pw; c.height = ph;
+      labStages.otsuLivePreview = c;
+    }
+    const ctx = c.getContext('2d');
+    const imgData = ctx.createImageData(pw, ph);
+    const out = imgData.data;
+    for (let i = 0, p = 0; i < pGray.length; i++, p += 4) {
+      const v = pGray[i] < tVal ? 0 : 255;
+      out[p] = v; out[p + 1] = v; out[p + 2] = v; out[p + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const activeBtn = document.querySelector('.lab-stage-btn.active');
+    const box = $('#labPreviewBox');
+    if (box && (!activeBtn || activeBtn.dataset.stage === 'otsu')) {
+      if (box.firstChild !== c) {
+        box.replaceChildren(c);
+      }
+    }
+  });
 }
 
 function renderLabStage(stageKey) {
   const box = $('#labPreviewBox');
   box.replaceChildren();
 
-  const canvas = labStages[stageKey];
+  const canvas = (stageKey === 'otsu' && manualThreshold != null && labStages.otsuLivePreview)
+    ? labStages.otsuLivePreview
+    : labStages[stageKey];
   if (canvas) {
     box.append(canvas);
   } else {
     box.innerHTML = '<p style="padding:40px;color:var(--text-muted);font-size:13px">Tahapan belum diproses.</p>';
   }
 
-  // Tampilkan histogram jika Otsu
+  // Tampilkan histogram interaktif
   const histBox = $('#labHistogramBox');
-  histBox.replaceChildren();
-  if (labStages.histogram) {
-    histBox.append(labStages.histogram);
+  if (labStages.histogram && histBox.firstChild !== labStages.histogram) {
+    histBox.replaceChildren(labStages.histogram);
   }
 }
 
@@ -2463,22 +2661,27 @@ $$('.lab-stage-btn').forEach(btn => {
   });
 });
 
-// Slider Otsu Interaktif
+// Slider Otsu Interaktif Real-Time (RAF throttled pada pratinjau <=640px, 0 lag & 0 crash!)
 $('#otsuRange').addEventListener('input', e => {
   manualThreshold = parseInt(e.target.value, 10);
-  $('#otsuValueDisplay').textContent = manualThreshold + ' (manual)';
+  $('#otsuValueDisplay').textContent = manualThreshold + ' (pratinjau)';
+  scheduleLiveLabThresholdPreview(manualThreshold);
 });
 
 $('#btnResetThreshold').addEventListener('click', () => {
   manualThreshold = null;
+  labStages.otsuLivePreview = null;
   $('#otsuValueDisplay').textContent = currentThreshold;
   $('#otsuRange').value = currentThreshold;
+  if (labStages.histRaw) cacheHistogram(labStages.histRaw, currentThreshold);
+  renderLabStage(document.querySelector('.lab-stage-btn.active')?.dataset.stage || 'otsu');
   if (sourceImage) executePipeline();
 });
 
 $('#btnReapplyLab').addEventListener('click', () => {
   manualThreshold = parseInt($('#otsuRange').value, 10);
-  executePipeline();
+  labStages.otsuLivePreview = null;
+  if (sourceImage) executePipeline();
 });
 
 // Kamus Aksara (Nglegena + Pasangan + Sandhangan/Pada)
@@ -2708,6 +2911,22 @@ window.AksaraApp = {
   redrawMainCanvas,
   renderOutputs,
   processImageFileBatch,
+  highlightGlyph(idx) {
+    highlightedDetIdx = (typeof idx === 'number' && idx >= 0) ? idx : -1;
+    redrawMainCanvas();
+  },
+  deleteDetectionAt(idx) {
+    if (idx < 0 || idx >= currentDetections.length) return;
+    const removed = currentDetections.splice(idx, 1)[0];
+    currentDetections.forEach((d, i) => { d.index = i; });
+    highlightedDetIdx = -1;
+    window.dispatchEvent(new CustomEvent('aksara:correction', { detail: { type: 'delete_glyph', from: removed?.label || '?', to: '(dihapus)', index: idx } }));
+    if (activeEngine === 'yolo' && window.AksaraOrthography) {
+      yoloReconstructed = window.AksaraOrthography.reconstructJavaneseText(currentDetections);
+    }
+    renderOutputs();
+    redrawMainCanvas();
+  },
   applyCandidateCorrection(idx, cand) {
     if (idx < 0 || idx >= currentDetections.length || !cand) return;
     currentDetections[idx].label = cand.label;

@@ -4,7 +4,7 @@
  * morfologi afiks produktif Jawa (ng-/ny-/m-/n-/di-/ka-/ke-/dak-/kok-/tak-/sa-, -an/-ake/-aken/-e/-ku/-mu/-ne/-i/-en),
  * segmentasi kata DP, pemodelan char-trigram + unigram untuk Beam Decoder, dan penerjemah berjenjang.
  *
- * 100% berjalan luring di peramban; MT daring bersifat opsional opt-in (mati secara baku).
+ * 100% berjalan luring di peramban tanpa permintaan terjemahan ke server luar.
  */
 (function (global) {
   'use strict';
@@ -630,21 +630,54 @@
     return sentence;
   }
 
-  /**
-   * Hook MT daring opsional opt-in (HANYA aktif bila pengguna menyalakan toggle secara sadar).
-   */
-  async function optionalOnlineTranslate(text, isEnabled) {
-    if (!isEnabled || !text || !text.trim()) return null;
-    try {
-      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=jw|id`;
-      const resp = await fetch(url);
-      if (!resp.ok) return null;
-      const data = await resp.json();
-      const tr = data && data.responseData && data.responseData.translatedText;
-      return tr || null;
-    } catch (_err) {
-      return null;
+  function editDistSmall(a, b) {
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 2) return 99;
+    const prev = new Array(lb + 1);
+    const cur = new Array(lb + 1);
+    for (let j = 0; j <= lb; j++) prev[j] = j;
+    for (let i = 1; i <= la; i++) {
+      cur[0] = i;
+      for (let j = 1; j <= lb; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        cur[j] = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+      }
+      for (let j = 0; j <= lb; j++) prev[j] = cur[j];
     }
+    return prev[lb];
+  }
+
+  let _dictSearchKeys = null;
+  function suggestWordCorrections(rawWord, maxCount = 5) {
+    const low = String(rawWord || '').toLowerCase().replace(/^[.,;:!?\"'()]+|[.,;:!?\"'()]+$/g, '');
+    const bare = stripJavaneseAccents(low);
+    if (!bare || bare.length < 2) return [];
+    if (!_dictSearchKeys) {
+      const seen = new Set();
+      _dictSearchKeys = [];
+      for (const k of Object.keys(MERGED_DICT)) {
+        if (k.length < 2 || k.length > 14 || seen.has(k)) continue;
+        seen.add(k);
+        _dictSearchKeys.push({ word: k, bare: stripJavaneseAccents(k), meaning: MERGED_DICT[k], uni: LM_UNIGRAM[k] ?? -4.0 });
+      }
+      for (const k of Object.keys(LM_UNIGRAM)) {
+        if (k.length < 2 || k.length > 14 || seen.has(k)) continue;
+        seen.add(k);
+        _dictSearchKeys.push({ word: k, bare: stripJavaneseAccents(k), meaning: MERGED_DICT[k] || null, uni: LM_UNIGRAM[k] });
+      }
+    }
+    const cands = [];
+    for (const item of _dictSearchKeys) {
+      if (Math.abs(item.bare.length - bare.length) > 2) continue;
+      if (item.word === low) continue;
+      const d = editDistSmall(bare, item.bare);
+      if (d <= 2) {
+        const score = -d * 3.0 + (item.meaning ? 1.8 : 0) + item.uni * 0.35;
+        cands.push({ word: item.word, meaning: item.meaning || '', distance: d, score });
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    return cands.slice(0, maxCount);
   }
 
   global.AksaraLexicon = Object.assign(baseLex, {
@@ -657,6 +690,6 @@
     segmentClauseWords,
     scoreWordSequence,
     translateJavaneseTokens,
-    optionalOnlineTranslate,
+    suggestWordCorrections,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

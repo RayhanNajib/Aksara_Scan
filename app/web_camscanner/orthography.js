@@ -577,6 +577,7 @@
       return {
         rawUnicode,
         unicode: rawUnicode,
+        clusterStrings: rawClStrings,
         latin: rawEval.segmented || rawLatin,
         rawLatin,
         beamUsed: false,
@@ -738,11 +739,114 @@
     return {
       rawUnicode,
       unicode: curStrings.join(''),
+      clusterStrings: curStrings,
       latin: finalEv.segmented || curLatin,
       rawLatin,
       beamUsed: curStrings.join('') !== rawUnicode,
       wordMeta: finalEv.wordMeta || [],
     };
+  }
+
+  /**
+   * Membangun peta komposisi Per Kata (Aksara penyusun kata + suku/sandhangan + saran perbaikan)
+   * agar pengguna bisa melihat persis simbol mana yang membentuk setiap kata hasil bacaan.
+   */
+  function buildSegmentWordCompositions(seg, clusterStrings, latinStr, wordMeta) {
+    if (!seg || !seg.length || !latinStr) return [];
+    const stripNorm = (s) => String(s || '').toLowerCase()
+      .replace(/[.,;:!?\"'()\-|·\s]/g, '')
+      .replace(/[éè]/g, 'e').replace(/ê/g, 'e');
+
+    let isStart = true;
+    let cursor = 0;
+    const clSpans = seg.map((cl, idx) => {
+      const uni = (clusterStrings && clusterStrings[idx]) || (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label)));
+      if (cl.isPada || PADA_SET.has(uni)) {
+        isStart = true;
+        return { cl, uni, lat: '', start: cursor, end: cursor };
+      }
+      const lat = clusterUnicodeToLatin(uni, isStart);
+      isStart = false;
+      const normLen = Math.max(1, stripNorm(lat).length);
+      const span = { cl, uni, lat, start: cursor, end: cursor + normLen };
+      cursor += normLen;
+      return span;
+    });
+
+    const metaMap = new Map();
+    (wordMeta || []).forEach((wm) => {
+      if (wm && wm.word) metaMap.set(wm.word.toLowerCase(), wm);
+    });
+
+    const lex = global.AksaraLexicon;
+    const rawTokens = String(latinStr).split(/\s+/).filter((t) => t && t !== '|' && t !== '·');
+    const out = [];
+    let wCursor = 0;
+
+    for (const tok of rawTokens) {
+      const cleanLow = tok.toLowerCase().replace(/^[.,;:!?\"'()]+|[.,;:!?\"'()]+$/g, '');
+      const tokNorm = stripNorm(tok);
+      if (!tokNorm) continue;
+      const wStart = wCursor;
+      const wEnd = wCursor + tokNorm.length;
+      wCursor = wEnd;
+
+      const matchedClusters = clSpans
+        .filter((sp) => !sp.cl.isPada && sp.end > wStart && sp.start < wEnd)
+        .map((sp) => {
+          const parts = [{
+            role: 'base',
+            label: sp.cl.base.label,
+            unicode: JAVANESE_UNICODE[sp.cl.base.label] || sp.cl.base.unicode || '',
+            detIdx: sp.cl.base.origIdx,
+            conf: sp.cl.base.confidence || 1,
+          }];
+          if (sp.cl.pasangan) {
+            parts.push({
+              role: 'pasangan',
+              label: sp.cl.pasangan.label,
+              unicode: JAVANESE_UNICODE[sp.cl.pasangan.label] || sp.cl.pasangan.unicode || '',
+              detIdx: sp.cl.pasangan.origIdx,
+              conf: sp.cl.pasangan.confidence || 1,
+            });
+          }
+          (sp.cl.sandhangans || []).forEach((sd) => {
+            parts.push({
+              role: 'sandhangan',
+              label: sd.label,
+              unicode: JAVANESE_UNICODE[sd.label] || sd.unicode || '',
+              detIdx: sd.origIdx,
+              conf: sd.confidence || 1,
+            });
+          });
+          return { unicode: sp.uni, latin: sp.lat, parts };
+        });
+
+      const wm = metaMap.get(cleanLow) || null;
+      const minConf = matchedClusters.length
+        ? Math.min(...matchedClusters.flatMap((c) => c.parts.map((p) => p.conf)))
+        : 1;
+      const known = wm ? wm.known : (lex && lex.isKnownJavaneseWord ? lex.isKnownJavaneseWord(cleanLow) : true);
+      let meaning = wm && wm.meaning ? wm.meaning : null;
+      if (!meaning && lex && lex.JAVANESE_DICT && lex.JAVANESE_DICT[cleanLow]) {
+        meaning = lex.JAVANESE_DICT[cleanLow];
+      }
+      const suggestions = (!known || minConf < 0.72) && lex && lex.suggestWordCorrections
+        ? lex.suggestWordCorrections(cleanLow, 4)
+        : [];
+
+      out.push({
+        word: tok,
+        cleanWord: cleanLow,
+        unicode: matchedClusters.map((c) => c.unicode).join(''),
+        known,
+        meaning,
+        minConf: Number(minConf.toFixed(3)),
+        clusters: matchedClusters,
+        suggestions,
+      });
+    }
+    return out;
   }
 
   /**
@@ -871,6 +975,7 @@
     const uniLines = [];
     const latLines = [];
     const allWordMeta = [];
+    const allWordCompositions = [];
     let anyBeamUsed = false;
 
     const columnGutters = detectColumnGutters(lines);
@@ -881,28 +986,25 @@
       const colLats = [];
 
       for (const seg of colSegments) {
+        const segRawClStrings = seg.map((cl) => (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label))));
         const dec = opts.disableBeam
           ? {
-              rawUnicode: seg.map((cl) => (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label)))).join(''),
-              unicode: '',
-              latin: '',
+              rawUnicode: segRawClStrings.join(''),
+              unicode: segRawClStrings.join(''),
+              clusterStrings: segRawClStrings,
+              latin: decodeClustersToLatin(segRawClStrings),
               beamUsed: false,
               wordMeta: [],
             }
           : refineLineWithConservativeBeam(seg);
-
-        if (opts.disableBeam) {
-          dec.unicode = dec.rawUnicode;
-          dec.latin = decodeClustersToLatin(
-            seg.map((cl) => (cl.isPada ? (JAVANESE_UNICODE[cl.base.label] || '') : buildClusterUnicode(cl.base.label, cl.pasangan ? [cl.pasangan.label] : [], cl.sandhangans.map((s) => s.label))))
-          );
-        }
 
         colRawUnis.push(dec.rawUnicode);
         colUnis.push(dec.unicode);
         colLats.push(dec.latin);
         if (dec.beamUsed) anyBeamUsed = true;
         (dec.wordMeta || []).forEach((wm) => allWordMeta.push(wm));
+        const comps = buildSegmentWordCompositions(seg, dec.clusterStrings || segRawClStrings, dec.latin, dec.wordMeta || []);
+        comps.forEach((c) => allWordCompositions.push(c));
       }
 
       rawLines.push(colRawUnis.join('   '));
@@ -943,6 +1045,7 @@
         box: cl.base.box,
       })),
       wordDetails: allWordMeta,
+      wordCompositions: allWordCompositions,
       orthoValid: val.valid,
       orthoErrors: val.errors,
       beamUsed: anyBeamUsed,

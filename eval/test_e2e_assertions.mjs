@@ -101,7 +101,7 @@ async function runUpload(page, imgPath) {
     sentenceIndonesian: document.querySelector('#outIndonesian')?.textContent || '',
     hasOrthoBadge: Boolean(document.querySelector('#v3OrthoBadge')),
     hasRawLabel: document.body.innerText.includes('Mentah detektor:'),
-    mtChecked: document.querySelector('#chkOptInOnlineMT')?.checked ?? false,
+    hasOnlineMtRemoved: !document.querySelector('#chkOptInOnlineMT'),
     hasExportBtn: Boolean(document.querySelector('#btnExportV3Corrections')),
     btnEngineText: document.querySelector('#btnEngineYolo')?.textContent || '',
     workbenchVisible: !document.querySelector('#workbenchWrap')?.hidden,
@@ -136,7 +136,7 @@ async function runMatrixCell(browser, url, cell) {
   try {
     await page.goto(`${url}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
-      () => document.querySelector('#engineStatus')?.textContent.includes('YOLOv8 Siap'),
+      () => (document.querySelector('#engineStatus')?.textContent || '').includes('55 Karakter'),
       null,
       { timeout: 45000 }
     );
@@ -180,7 +180,7 @@ async function runMatrixCell(browser, url, cell) {
     assert.equal(rCrop.workbenchVisible, true, `${cell.name}: workbench harus terbuka sesudah unggah`);
     assert.ok(rCrop.canvasW > 0, `${cell.name}: kanvas terisi`);
     assert.equal(rCrop.overflowPx, 0, `${cell.name}: workbench horizontal overflow harus 0 px`);
-    assert.equal(rCrop.mtChecked, false, `${cell.name}: toggle MT daring baku harus MATI`);
+    assert.equal(rCrop.hasOnlineMtRemoved, true, `${cell.name}: toggle MT daring telah dihapus`);
     assert.equal(rCrop.hasExportBtn, true, `${cell.name}: tombol ekspor koreksi lokal harus tersedia`);
     assert.match(rCrop.btnEngineText, /55\s*Kelas/i, `${cell.name}: label harus 55 Kelas`);
     assert.equal(rCrop.hasOrthoBadge, false, `${cell.name}: badge usang tidak boleh ada`);
@@ -306,7 +306,7 @@ async function runFallbackAndOfflineChecks(browser, url, swCacheName) {
   try {
     await pageFb.goto(`${url}/index.html`, { waitUntil: 'domcontentloaded' });
     await pageFb.waitForFunction(
-      () => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-1 Fallback'),
+      () => (document.querySelector('#engineStatus')?.textContent || '').includes('Mode Dasar'),
       null,
       { timeout: 30000 }
     );
@@ -335,7 +335,7 @@ async function runFallbackAndOfflineChecks(browser, url, swCacheName) {
   try {
     await pageOff.goto(`${url}/index.html`, { waitUntil: 'load' });
     await pageOff.waitForFunction(
-      () => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-2'),
+      () => document.querySelector('#engineStatus')?.dataset.stage2Ready === '1',
       null,
       { timeout: 45000 }
     );
@@ -351,7 +351,7 @@ async function runFallbackAndOfflineChecks(browser, url, swCacheName) {
     await ctxOff.setOffline(true);
     await pageOff.reload({ waitUntil: 'domcontentloaded' });
     await pageOff.waitForFunction(
-      () => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-2'),
+      () => document.querySelector('#engineStatus')?.dataset.stage2Ready === '1',
       null,
       { timeout: 45000 }
     );

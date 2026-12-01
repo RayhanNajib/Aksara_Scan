@@ -381,7 +381,7 @@ async function runBrowserSuite() {
     });
 
     await page.goto(`${url}/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-2'), null, { timeout: 45000 });
+    await page.waitForFunction(() => document.querySelector('#engineStatus')?.dataset.stage2Ready === '1', null, { timeout: 45000 });
 
     // Pantau Long Task >= 80ms di main thread khusus saat pemanggilan enhancer Worker (diluar ORT WASM inference)
     const workerPerf = await page.evaluate(async () => {
@@ -474,10 +474,10 @@ async function runBrowserSuite() {
       return route.continue();
     });
     await pageFb.goto(`${url}/index.html`, { waitUntil: 'domcontentloaded' });
-    await pageFb.waitForFunction(() => (document.querySelector('#engineStatus')?.textContent || '').includes('Fallback'), null, { timeout: 45000 });
+    await pageFb.waitForFunction(() => (document.querySelector('#engineStatus')?.textContent || '').includes('Mode Dasar'), null, { timeout: 45000 });
     const fbRun = await runUpload(pageFb, path.join(ROOT_DIR, 'app', 'web_camscanner', 'sample_4.png'));
     console.log('  Fallback result:', { engineStatus: fbRun.engineStatus, latin: fbRun.sentenceLatin, s2: fbRun.stage2Stats });
-    assert.match(fbRun.engineStatus, /Fallback/i, 'Status engine harus memberitahu mode Stage-1 Fallback');
+    assert.match(fbRun.engineStatus, /Mode Dasar|Fallback/i, 'Status engine harus memberitahu mode fallback 1-tahap');
     assert.match(fbRun.sentenceLatin.toLowerCase(), /aksara\s+jawa/, 'Detektor tetap berjalan normal saat Stage-2 gagal');
     assert.equal(fbRun.stage2Stats?.active, false, 'Stage-2 harus melaporkan active=false');
     results.fallbackVerified = true;
@@ -495,7 +495,7 @@ async function runBrowserSuite() {
       return route.abort();
     });
     await pageOff.goto(`${url}/index.html`, { waitUntil: 'load' });
-    await pageOff.waitForFunction(() => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-2'), null, { timeout: 45000 });
+    await pageOff.waitForFunction(() => document.querySelector('#engineStatus')?.dataset.stage2Ready === '1', null, { timeout: 45000 });
     // Pastikan cache SW aktif terisi penuh di Service Worker CacheStorage sebelum memutus jaringan!
     const swReady = await pageOff.evaluate(async (expectedCache) => {
       if (!('serviceWorker' in navigator)) return { ok: false, reason: 'no SW' };
@@ -509,7 +509,7 @@ async function runBrowserSuite() {
 
     await ctxOff.setOffline(true);
     await pageOff.reload({ waitUntil: 'domcontentloaded' });
-    await pageOff.waitForFunction(() => (document.querySelector('#engineStatus')?.textContent || '').includes('Stage-2'), null, { timeout: 45000 });
+    await pageOff.waitForFunction(() => document.querySelector('#engineStatus')?.dataset.stage2Ready === '1', null, { timeout: 45000 });
     const offRun = await runUpload(pageOff, path.join(ROOT_DIR, 'eval', 'failures', '02_wedang_bubuk_crop.png'));
     console.log('  Offline inference result:', { status: offRun.engineStatus, latin: offRun.sentenceLatin, s2: offRun.stage2Stats });
     assert.match(offRun.sentenceLatin.toLowerCase(), /wédang|wedang/, 'Mode offline harus memulihkan "wédang"');

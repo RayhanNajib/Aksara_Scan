@@ -1,9 +1,8 @@
 /**
- * Peningkatan Antarmuka AksaraScan v3.0:
- *  - Garis bawah putus-putus pada kata OOV/ragu dengan menu klik-untuk-tukar top-K
+ * Peningkatan Antarmuka AksaraScan:
+ *  - Garis bawah putus-putus pada kata ragu dengan menu klik-untuk-tukar & komposisi aksara
  *  - Pencatatan koreksi lokal ke localStorage + ekspor JSON lokal
- *  - Toggle opsional MT daring opt-in (baku mati)
- *  - Sepenuhnya selaras token tema Terang & Gelap (tanpa lencana Ortografi Valid / Mentah detektor)
+ *  - 100% luring di peramban (tanpa terjemahan daring eksternal)
  */
 (function () {
   'use strict';
@@ -118,10 +117,7 @@
       ctrl.id = 'v3FooterControls';
       ctrl.className = 'v3-controls-row';
       ctrl.innerHTML = `
-        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" title="Baku: MATI. Aktifkan hanya bila ingin menerjemahkan lewat layanan daring.">
-          <input type="checkbox" id="chkOptInOnlineMT" />
-          <span>Terjemahan Daring Opsional</span>
-        </label>
+        <span style="font-size:11.5px;color:var(--text-sub);">Terjemahan 100% luring via kamus Jawa (koreksi otomatis disimpan di perangkat Anda)</span>
         <button type="button" id="btnExportV3Corrections" class="v3-btn-mini">
           Ekspor Koreksi (<span id="v3CorrectionCount">0</span>)
         </button>
@@ -133,25 +129,12 @@
       if (expBtn) {
         expBtn.addEventListener('click', () => {
           const items = loadCorrections();
-          const blob = new Blob([JSON.stringify({ version: '3.0', exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
+          const blob = new Blob([JSON.stringify({ version: '4.1', exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
           a.download = `aksarascan_corrections_${Date.now()}.json`;
           a.click();
           URL.revokeObjectURL(a.href);
-        });
-      }
-
-      const mtChk = document.getElementById('chkOptInOnlineMT');
-      if (mtChk) {
-        mtChk.addEventListener('change', async () => {
-          if (!mtChk.checked) return;
-          const res = window.__aksaraLastOrthoResult;
-          if (!res || !res.sentenceLatin || !window.AksaraLexicon || !window.AksaraLexicon.optionalOnlineTranslate) return;
-          const tr = await window.AksaraLexicon.optionalOnlineTranslate(res.sentenceLatin, true);
-          if (tr) {
-            outIndo.textContent = `${tr} (MT daring)`;
-          }
         });
       }
     }
@@ -173,40 +156,82 @@
 
     const title = document.createElement('div');
     title.style.fontWeight = '700';
-    title.textContent = `Perbaiki "${wordMeta.word}"`;
+    title.textContent = `Komposisi & Koreksi "${wordMeta.word}"`;
     pop.appendChild(title);
 
+    const comp = wordMeta.comp || null;
+    if (comp && Array.isArray(comp.clusters) && comp.clusters.length) {
+      const trace = document.createElement('div');
+      trace.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 8px;';
+      comp.clusters.forEach((cl) => {
+        cl.parts.forEach((p) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.cssText = 'display:inline-flex;width:auto;align-items:center;gap:4px;margin-top:0;padding:3px 7px;font-size:11px;';
+          btn.innerHTML = `<span style="font-family:var(--font-aksara);font-size:15px;line-height:1">${p.unicode || ''}</span><span>${p.label}</span>`;
+          btn.title = 'Klik untuk ganti / koreksi aksara ini';
+          btn.addEventListener('click', () => {
+            closePopover();
+            if (typeof p.detIdx === 'number' && window.AksaraApp?.openCorrectionModal) {
+              window.AksaraApp.openCorrectionModal(p.detIdx);
+            }
+          });
+          trace.appendChild(btn);
+        });
+      });
+      pop.appendChild(trace);
+    }
+
+    if (comp && Array.isArray(comp.suggestions) && comp.suggestions.length) {
+      const sgHead = document.createElement('div');
+      sgHead.style.cssText = 'font-size:11px;color:var(--text-sub);margin-top:4px;';
+      sgHead.textContent = 'Rekomendasi kata kamus Jawa:';
+      pop.appendChild(sgHead);
+      comp.suggestions.slice(0, 3).forEach((sg) => {
+        const b = document.createElement('button');
+        b.textContent = sg.meaning ? `Ganti → ${sg.word} (${sg.meaning})` : `Ganti → ${sg.word}`;
+        b.addEventListener('click', () => {
+          saveCorrectionEntry({ type: 'dict_suggestion', from: wordMeta.word, to: sg.word, unicode: res.unicodeText });
+          closePopover();
+          anchorEl.textContent = sg.word;
+          anchorEl.classList.remove('v3-word-uncertain');
+          const ol = document.getElementById('outSentenceLatin');
+          const oi = document.getElementById('outIndonesian');
+          if (ol && oi && window.AksaraLexicon && window.AksaraLexicon.translateJavaneseTokens) {
+            oi.textContent = window.AksaraLexicon.translateJavaneseTokens(ol.textContent);
+          }
+        });
+        pop.appendChild(b);
+      });
+    }
+
     const dets = window.__aksaraLastKeptDetections || [];
+    const compDetSet = new Set(comp ? comp.clusters.flatMap((c) => c.parts.map((p) => p.detIdx)) : []);
     const topAlts = [];
-    dets.forEach((d) => {
-      if (d.topK && d.topK.length > 1 && d.confidence < 0.72) {
+    dets.forEach((d, idx) => {
+      if ((compDetSet.size ? compDetSet.has(idx) : d.confidence < 0.72) && d.topK && d.topK.length > 1) {
         d.topK.slice(0, 3).forEach((tk) => {
-          if (tk.label !== d.label) {
-            topAlts.push({ det: d, alt: tk });
+          if (tk.label !== d.label && tk.prob >= 0.12) {
+            topAlts.push({ det: d, detIdx: idx, alt: tk });
           }
         });
       }
     });
 
     if (topAlts.length > 0) {
-      topAlts.slice(0, 3).forEach(({ det, alt }) => {
+      topAlts.slice(0, 3).forEach(({ det, detIdx, alt }) => {
         const b = document.createElement('button');
         b.textContent = `Tukar ${det.label} → ${alt.label} (${(alt.prob * 100).toFixed(0)}%)`;
         b.addEventListener('click', () => {
           const prevLabel = det.label;
-          det.label = alt.label;
-          det.category = alt.category;
-          det.confidence = Math.max(0.8, alt.prob);
           saveCorrectionEntry({ type: 'topk_swap', from: prevLabel, to: alt.label, rawWord: wordMeta.word });
           closePopover();
-          if (window.AksaraOrthography) {
-            const updated = window.AksaraOrthography.reconstructJavaneseText(dets);
-            const oj = document.getElementById('outJavanese');
-            const ol = document.getElementById('outSentenceLatin');
-            const oi = document.getElementById('outIndonesian');
-            if (oj) oj.textContent = updated.unicodeText;
-            if (ol) ol.textContent = updated.sentenceLatin;
-            if (oi) oi.textContent = updated.sentenceIndonesian;
+          if (window.AksaraApp?.applyCandidateCorrection) {
+            window.AksaraApp.applyCandidateCorrection(detIdx, {
+              label: alt.label,
+              category: alt.category,
+              prob: Math.max(0.85, alt.prob),
+            });
           }
         });
         pop.appendChild(b);
@@ -247,27 +272,32 @@
     if (!res) return;
 
     const outLat = document.getElementById('outSentenceLatin');
-    if (outLat && Array.isArray(res.wordDetails) && res.wordDetails.length > 0 && res.sentenceLatin) {
+    if (outLat && res.sentenceLatin) {
       const metaByClean = new Map();
-      res.wordDetails.forEach((wm) => metaByClean.set(wm.word, wm));
+      (res.wordDetails || []).forEach((wm) => metaByClean.set(wm.word, wm));
+      const compByClean = new Map();
+      (res.wordCompositions || []).forEach((c) => compByClean.set(c.cleanWord, c));
 
       const parts = res.sentenceLatin.split(/(\s+)/);
       outLat.innerHTML = '';
       parts.forEach((part) => {
-        if (/^\s+$/.test(part)) {
+        if (/^\s+$/.test(part) || part === '|' || part === '·') {
           outLat.appendChild(document.createTextNode(part));
           return;
         }
         const clean = part.toLowerCase().replace(/^[.,;:!?\"'()]+|[.,;:!?\"'()]+$/g, '');
-        const wm = metaByClean.get(clean);
-        if (wm && !wm.known && clean.length >= 2) {
+        const wm = metaByClean.get(clean) || (compByClean.has(clean) ? { word: clean, known: compByClean.get(clean).known } : null);
+        const comp = compByClean.get(clean) || null;
+        if (wm && (!wm.known || comp) && clean.length >= 2) {
           const sp = document.createElement('span');
-          sp.className = 'v3-word-uncertain';
-          sp.title = 'Klik untuk meninjau atau memperbaiki kata ini';
+          sp.className = !wm.known ? 'v3-word-uncertain' : 'v3-word-inspectable';
+          sp.title = comp
+            ? `${part} = ${comp.clusters.map((c) => c.parts.map((p) => p.label).join('+')).join(' · ')} (klik untuk inspeksi & koreksi)`
+            : 'Klik untuk meninjau atau memperbaiki kata ini';
           sp.textContent = part;
           sp.addEventListener('click', (e) => {
             e.stopPropagation();
-            showWordSwapPopover(sp, wm, res);
+            showWordSwapPopover(sp, { ...wm, comp }, res);
           });
           outLat.appendChild(sp);
         } else {
