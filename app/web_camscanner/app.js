@@ -1234,6 +1234,15 @@ async function runYoloInferenceCore(CW, CH, rx, ry, w, h, sel, morphBin, yoloInp
     window.__aksaraLastKeptDetections = kept;
     currentDetections = kept;
     yoloReconstructed = reconstructed;
+    if (srcEl instanceof HTMLCanvasElement) {
+      labStages.enhanced = srcEl;
+    } else {
+      const enhC = document.createElement('canvas');
+      enhC.width = CW; enhC.height = CH;
+      enhC.getContext('2d').drawImage(srcEl, 0, 0, CW, CH);
+      labStages.enhanced = enhC;
+    }
+    cacheLabStage('morphology', scanMask, CW, CH, 'bin');
     cacheSvmMontage(kept, model ? model.size : 96);
   }
   return { kept, reconstructed, enhanceReport, stage2Stats };
@@ -2636,9 +2645,23 @@ function scheduleLiveLabThresholdPreview(tVal) {
   });
 }
 
+const LAB_STAGE_CAPTIONS = {
+  enhanced: 'Tahap 1 (v4.2) · Cek gelap & buram (Laplacian), pisah tinta & bayangan (CIELAB), samarkan garis buku, dan pertajam halus via Worker.',
+  grayscale: 'Tahap 2 · Konversi terang–gelap (Grayscale BT.601) + pembalikan otomatis bila latar benar-benar gelap polos (p50 < 105).',
+  otsu: 'Tahap 3 · Pemisahan tinta dan kertas otomatis (Otsu) — geser grafik atau slider di kanan untuk pratinjau langsung.',
+  morphology: 'Tahap 4 · Masker tinta bersih setelah penghapusan garis buku mendatar & pembersihan derau tepi.',
+  segmentation: 'Tahap 5 · Kotak deteksi YOLOv8-Nano setelah penyaringan Stage-2 (176 prototipe Cosine) dan penolakan latar keyboard/teks Latin (+8 px).',
+  svm: 'Tahap 6 · Montase potongan glif terdeteksi lengkap dengan label kelas dan skor keyakinannya.',
+};
+
 function renderLabStage(stageKey) {
   const box = $('#labPreviewBox');
   box.replaceChildren();
+
+  const capEl = $('#labStageCaption');
+  if (capEl && LAB_STAGE_CAPTIONS[stageKey]) {
+    capEl.textContent = LAB_STAGE_CAPTIONS[stageKey];
+  }
 
   const canvas = (stageKey === 'otsu' && manualThreshold != null && labStages.otsuLivePreview)
     ? labStages.otsuLivePreview
@@ -2646,7 +2669,7 @@ function renderLabStage(stageKey) {
   if (canvas) {
     box.append(canvas);
   } else {
-    box.innerHTML = '<p style="padding:40px;color:var(--text-muted);font-size:13px">Tahapan belum diproses.</p>';
+    box.innerHTML = '<p style="padding:40px;color:var(--text-muted);font-size:13px">Tahapan belum diproses. Unggah dan pindai gambar di tab Pemindai terlebih dahulu.</p>';
   }
 
   // Tampilkan histogram interaktif
