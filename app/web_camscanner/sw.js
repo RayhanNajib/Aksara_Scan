@@ -1,5 +1,5 @@
 // Service Worker for AksaraScan v4.0 PWA Offline Support
-const CACHE_NAME = 'aksarascan-v20';
+const CACHE_NAME = 'aksarascan-v21';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -38,7 +38,11 @@ const ASSETS_TO_CACHE = [
   './sample_1.png',
   './sample_2.png',
   './sample_3.png',
-  './sample_4.png'
+  './sample_4.png',
+  './assets/team/rayhan.jpg',
+  './assets/team/ikhsan.jpg',
+  './assets/team/mahfud.jpg',
+  './assets/team/logo_um.png'
 ];
 
 self.addEventListener('install', (event) => {

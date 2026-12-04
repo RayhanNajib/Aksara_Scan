@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T13:50:13.786Z",
+  "generatedAt": "2026-12-03T23:46:56.552Z",
   "unit": {
     "blurMonotonic": true,
     "sharpMae": 0,
@@ -21,7 +21,7 @@
   },
   "browser": {
     "workerPerf": {
-      "totalMs": 401,
+      "totalMs": 379,
       "longTasks": []
     },
     "blurComparison": {
@@ -64,7 +64,7 @@
     },
     "fallbackVerified": true,
     "offlineVerified": {
-      "cacheCount": 38,
+      "cacheCount": 42,
       "latin": "wédang bubuk tanpa gula, aja ngamuk mundhak tuwa."
     }
   }

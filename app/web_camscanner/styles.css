@@ -2723,7 +2723,27 @@ body.scanning #selOverlay { display: none; }
 
 .person-portrait {
   flex-shrink: 0;
+  width: 68px;
+  height: 68px;
   color: var(--text-main);
+}
+
+.person-portrait-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top center;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-panel);
+  display: block;
+}
+
+.person-portrait-img--logo {
+  object-fit: contain;
+  object-position: center;
+  padding: 3px;
+  background: #ffffff;
 }
 
 .person-info h3 {
